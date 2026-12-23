@@ -28,6 +28,7 @@ jobs:
           cp -r web/* site/
           cp compiler/__init__.py compiler/diagnostics.py compiler/ast_nodes.py compiler/lexer.py compiler/parser.py compiler/monomorph.py compiler/checker.py compiler/emitter.py site/compiler/
           cp docs/images/*.jpg site/images/
+          sed -i "s|\./style\.css|./style.css?v=${GITHUB_SHA}|g; s|\./examples\.js|./examples.js?v=${GITHUB_SHA}|g; s|\./app\.js|./app.js?v=${GITHUB_SHA}|g" site/index.html
           touch site/.nojekyll
 
       - name: Upload Pages artifact
