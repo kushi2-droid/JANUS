@@ -79,9 +79,9 @@ def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) 
     cc = find_c_compiler()
     if check_leaks:
         c_code = c_code.replace(
-            "    jn_main();\n    return 0;",
+            "    jn_uf_main();\n    return 0;",
             "    jn_arc_reset_counters();\n"
-            "    jn_main();\n"
+            "    jn_uf_main();\n"
             "    if (jn_arc_live_allocs() != 0) {\n"
             '        jn_runtime_trap("memory leak detected at program exit");\n'
             "    }\n"

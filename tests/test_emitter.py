@@ -23,12 +23,12 @@ fn main() {
 }
 """
         c_code = _emit(src)
-        # C keyword 'int' is safely prefixed as 'jn_int'.
-        self.assertIn("int64_t jn_int =", c_code)
+        # C keyword 'int' is safely prefixed as 'jn_u_int' (disjoint from temps and runtime).
+        self.assertIn("int64_t jn_u_int =", c_code)
         # Both read_int() calls are hoisted into separate ordered temporaries.
         self.assertEqual(c_code.count("jn_read_int()"), 2)
         self.assertIn("jn_i64_sub(", c_code)
-        self.assertIn("jn_print_i64(jn_int);", c_code)
+        self.assertIn("jn_print_i64(jn_u_int);", c_code)
 
     def test_failing_to_depend_on_c_eval_order_in_while_and_else_if(self) -> None:
         src = """

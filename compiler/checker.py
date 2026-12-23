@@ -504,7 +504,7 @@ class TypeChecker:
             seen_params.add(p.name)
             params.append((p.name, self._resolve_type(p.type_node)))
         ret = self._resolve_type(fn.return_type) if fn.return_type is not None else UNIT
-        self.functions[fn.name] = FnSig(fn.name, params, ret, c_name=f"jn_{fn.name}")
+        self.functions[fn.name] = FnSig(fn.name, params, ret, c_name=f"jn_uf_{fn.name}")
 
     def _register_impl_sigs(self, imp: ImplBlock) -> None:
         if imp.target_name not in self.structs and imp.target_name not in self.enums:
@@ -520,7 +520,7 @@ class TypeChecker:
                     raise JanusError(m.file, m.line, m.column, f"method '{m.name}' must take 'self' as first parameter")
                 params = [("self", target_t)] + [(p.name, self._resolve_type(p.type_node)) for p in m.params]
                 ret = self._resolve_type(m.return_type) if m.return_type is not None else UNIT
-                c_name = f"jn_{imp.target_name}__{imp.interface_name}__{m.name}"
+                c_name = f"jn_um_{imp.target_name}__{imp.interface_name}__{m.name}"
                 sig = FnSig(m.name, params, ret, has_self=True, self_mutable=m.self_mutable, c_name=c_name)
                 if m.name not in iface_info.method_map:
                     raise JanusError(m.file, m.line, m.column, f"method '{m.name}' is not declared in interface '{imp.interface_name}'")
@@ -540,7 +540,7 @@ class TypeChecker:
                     raise JanusError(m.file, m.line, m.column, f"method '{m.name}' must take 'self' as first parameter")
                 params = [("self", target_t)] + [(p.name, self._resolve_type(p.type_node)) for p in m.params]
                 ret = self._resolve_type(m.return_type) if m.return_type is not None else UNIT
-                c_name = f"jn_{imp.target_name}__{m.name}"
+                c_name = f"jn_um_{imp.target_name}__{m.name}"
                 sig = FnSig(m.name, params, ret, has_self=True, self_mutable=m.self_mutable, c_name=c_name)
                 if (imp.target_name, m.name) in self.impl_methods:
                     raise JanusError(m.file, m.line, m.column, f"duplicate method '{m.name}' on '{imp.target_name}'")

@@ -173,6 +173,23 @@ fn main() {
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines(), ["true", "coerced"])
 
+    def test_bug6_no_name_collisions_with_temps_or_runtime(self) -> None:
+        src = """
+fn print_i64(x: i64) -> i64 {
+    return x + 1
+}
+
+fn main() {
+    let tmp_0 = "a"
+    let tmp_1 = "b"
+    print(tmp_0 + tmp_1)
+    print(print_i64(41))
+}
+"""
+        res = _run_jn(src, check_leaks=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.splitlines(), ["ab", "42"])
+
 
 if __name__ == "__main__":
     unittest.main()

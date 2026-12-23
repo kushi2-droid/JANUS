@@ -144,7 +144,13 @@ class CEmitter:
         return name
 
     def _user_name(self, name: str) -> str:
-        return f"jn_{name}"
+        return f"jn_u_{name}"
+
+    def _user_fn_name(self, name: str) -> str:
+        return f"jn_uf_{name}"
+
+    def _user_type_name(self, name: str) -> str:
+        return f"jn_ut_{name}"
 
     def _emit_line(self, indent: int, text: str) -> None:
         self.lines.append(("    " * indent) + text)
@@ -165,11 +171,11 @@ class CEmitter:
         if isinstance(typ, (MapTypeVal, SetTypeVal)):
             return "JnMap *"
         if isinstance(typ, StructTypeVal):
-            return f"struct jn_{typ.name} *"
+            return f"struct {self._user_type_name(typ.name)} *"
         if isinstance(typ, EnumTypeVal):
-            return f"struct jn_{typ.name} *"
+            return f"struct {self._user_type_name(typ.name)} *"
         if isinstance(typ, WeakTypeVal):
-            return f"struct jn_{typ.target.name} *"
+            return f"struct {self._user_type_name(typ.target.name)} *"
         if isinstance(typ, OptionalTypeVal):
             return self._ensure_opt(typ)
         if isinstance(typ, ResultTypeVal):
@@ -366,9 +372,11 @@ class CEmitter:
     def _emit_struct_and_enum_defs(self, structs: List[StructDecl], enums: List[EnumDecl]) -> None:
         # Forward declarations first so cyclic structs/enums compile cleanly.
         for s in structs:
-            self.type_lines.append(f"typedef struct jn_{s.name} jn_{s.name};")
+            ut = self._user_type_name(s.name)
+            self.type_lines.append(f"typedef struct {ut} {ut};")
         for e in enums:
-            self.type_lines.append(f"typedef struct jn_{e.name} jn_{e.name};")
+            ut = self._user_type_name(e.name)
+            self.type_lines.append(f"typedef struct {ut} {ut};")
         if structs or enums:
             self.type_lines.append("")
 
@@ -383,17 +391,18 @@ class CEmitter:
 
         for s in structs:
             info = self.check.structs[s.name]
-            self.type_lines.append(f"struct jn_{s.name} {{")
+            ut = self._user_type_name(s.name)
+            self.type_lines.append(f"struct {ut} {{")
             self.type_lines.append("    JnHeader header;")
             for f in info.fields:
-                self.type_lines.append(f"    {self._c_type(f.typ)} jn_{f.name};")
+                self.type_lines.append(f"    {self._c_type(f.typ)} {self._user_name(f.name)};")
             self.type_lines.append("};")
             self.type_lines.append("")
-            self.type_lines.append(f"static void jn_{s.name}_drop(void *jn_raw) {{")
-            self.type_lines.append(f"    struct jn_{s.name} *jn_self = (struct jn_{s.name} *)jn_raw;")
+            self.type_lines.append(f"static void {ut}_drop(void *jn_raw) {{")
+            self.type_lines.append(f"    struct {ut} *jn_self = (struct {ut} *)jn_raw;")
             self.type_lines.append("    (void)jn_self;")
             for f in info.fields:
-                rel = self._release_stmt(f"jn_self->jn_{f.name}", f.typ)
+                rel = self._release_stmt(f"jn_self->{self._user_name(f.name)}", f.typ)
                 if rel:
                     self.type_lines.append(f"    {rel}")
             self.type_lines.append("}")
@@ -401,7 +410,8 @@ class CEmitter:
 
         for e in enums:
             einfo = self.check.enums[e.name]
-            self.type_lines.append(f"struct jn_{e.name} {{")
+            ut = self._user_type_name(e.name)
+            self.type_lines.append(f"struct {ut} {{")
             self.type_lines.append("    JnHeader header;")
             self.type_lines.append("    int32_t tag;")
             has_payload = any(v.fields for v in einfo.variants)
@@ -415,8 +425,8 @@ class CEmitter:
                 self.type_lines.append("    } data;")
             self.type_lines.append("};")
             self.type_lines.append("")
-            self.type_lines.append(f"static void jn_{e.name}_drop(void *jn_raw) {{")
-            self.type_lines.append(f"    struct jn_{e.name} *jn_self = (struct jn_{e.name} *)jn_raw;")
+            self.type_lines.append(f"static void {ut}_drop(void *jn_raw) {{")
+            self.type_lines.append(f"    struct {ut} *jn_self = (struct {ut} *)jn_raw;")
             self.type_lines.append("    (void)jn_self;")
             if has_payload:
                 self.type_lines.append("    switch (jn_self->tag) {")
@@ -437,7 +447,7 @@ class CEmitter:
         for (iname, tname), mmap in self.check.iface_impls.items():
             iface = self.check.interfaces[iname]
             vt_name = f"jn_vt_{iname}"
-            target_c = f"struct jn_{tname} *"
+            target_c = f"struct {self._user_type_name(tname)} *"
             entries = []
             for m in iface.methods:
                 sig = mmap[m.name]
@@ -458,10 +468,10 @@ class CEmitter:
 
     def _fn_signature_c(self, sig: FnSig) -> str:
         ret = self._c_type(sig.return_type)
-        c_name = sig.c_name or f"jn_{sig.name}"
+        c_name = sig.c_name or self._user_fn_name(sig.name)
         if not sig.params:
             return f"static {ret} {c_name}(void)"
-        params_c = ", ".join(f"{self._c_type(pt)} jn_{pn}" for pn, pt in sig.params)
+        params_c = ", ".join(f"{self._c_type(pt)} {self._user_name(pn)}" for pn, pt in sig.params)
         return f"static {ret} {c_name}({params_c})"
 
     def emit(self, program: Program) -> str:
@@ -519,7 +529,7 @@ class CEmitter:
         main_lines = [
             "int main(void) {",
             "    jn_runtime_init();",
-            "    jn_main();",
+            "    jn_uf_main();",
             "    return 0;",
             "}",
             "",
@@ -706,7 +716,7 @@ class CEmitter:
             self._track_temp(obj_tmp, obj_t)
             val_code = self._emit_expr(stmt.value, indent)
             val_code = self._coerce_value(val_code, val_t, target_t, indent)
-            field_slot = f"{obj_tmp}->jn_{target.field}"
+            field_slot = f"{obj_tmp}->{self._user_name(target.field)}"
             if self._needs_cleanup(target_t):
                 new_tmp = self._fresh_tmp()
                 old_tmp = self._fresh_tmp()
@@ -859,8 +869,9 @@ class CEmitter:
             if id(expr) in self.check.enum_ctors:
                 ename, vname = self.check.enum_ctors[id(expr)]
                 vinfo = self.check.enums[ename].variant_map[vname]
+                ut = self._user_type_name(ename)
                 tmp = self._fresh_tmp()
-                self._emit_line(indent, f"struct jn_{ename} *{tmp} = (struct jn_{ename} *)jn_arc_alloc(sizeof(struct jn_{ename}), jn_{ename}_drop);")
+                self._emit_line(indent, f"struct {ut} *{tmp} = (struct {ut} *)jn_arc_alloc(sizeof(struct {ut}), {ut}_drop);")
                 self._emit_line(indent, f"{tmp}->tag = {vinfo.tag};")
                 return tmp
             target_t = self.check.expr_types[id(expr.target)]
@@ -868,7 +879,7 @@ class CEmitter:
             obj_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(target_t)} {obj_tmp} = {obj_code};")
             res_tmp = self._fresh_tmp()
-            self._emit_line(indent, f"{self._c_type(expr_t)} {res_tmp} = {obj_tmp}->jn_{expr.field};")
+            self._emit_line(indent, f"{self._c_type(expr_t)} {res_tmp} = {obj_tmp}->{self._user_name(expr.field)};")
             ret = self._retain_stmt(res_tmp, expr_t)
             if ret:
                 self._emit_line(indent, ret)
@@ -909,8 +920,9 @@ class CEmitter:
             return list_tmp
         if isinstance(expr, StructLit):
             info = self.check.structs[expr.name]
+            ut = self._user_type_name(expr.name)
             obj_tmp = self._fresh_tmp()
-            self._emit_line(indent, f"struct jn_{expr.name} *{obj_tmp} = (struct jn_{expr.name} *)jn_arc_alloc(sizeof(struct jn_{expr.name}), jn_{expr.name}_drop);")
+            self._emit_line(indent, f"struct {ut} *{obj_tmp} = (struct {ut} *)jn_arc_alloc(sizeof(struct {ut}), {ut}_drop);")
             self._push_temp_scope()
             self._track_temp(obj_tmp, expr_t)
             for fname, fval in expr.fields:
@@ -918,7 +930,7 @@ class CEmitter:
                 fval_t = self.check.expr_types[id(fval)]
                 val_code = self._emit_expr(fval, indent)
                 val_code = self._coerce_value(val_code, fval_t, finfo.typ, indent)
-                self._emit_line(indent, f"{obj_tmp}->jn_{fname} = {val_code};")
+                self._emit_line(indent, f"{obj_tmp}->{self._user_name(fname)} = {val_code};")
             self._pop_temp_scope(indent, release=False)
             return obj_tmp
         if isinstance(expr, MatchExpr):
@@ -1068,13 +1080,13 @@ class CEmitter:
             self.type_lines.append(f"typedef struct {env_struct} {{")
             self.type_lines.append("    JnHeader header;")
             for cname, ctype in cinfo.captures:
-                self.type_lines.append(f"    {self._c_type(ctype)} jn_{cname};")
+                self.type_lines.append(f"    {self._c_type(ctype)} {self._user_name(cname)};")
             self.type_lines.append(f"}} {env_struct};")
             self.type_lines.append(f"static void {drop_fn}(void *jn_raw) {{")
             self.type_lines.append(f"    {env_struct} *jn_self = ({env_struct} *)jn_raw;")
             self.type_lines.append("    (void)jn_self;")
             for cname, ctype in cinfo.captures:
-                rel = self._release_stmt(f"jn_self->jn_{cname}", ctype)
+                rel = self._release_stmt(f"jn_self->{self._user_name(cname)}", ctype)
                 if rel:
                     self.type_lines.append(f"    {rel}")
             self.type_lines.append("}")
@@ -1092,23 +1104,25 @@ class CEmitter:
         self.current_fn_return = cinfo.typ.return_type
 
         ret_c = self._c_type(cinfo.typ.return_type)
-        params_c = ["JnHeader *jn_env_raw"] + [f"{self._c_type(pt)} jn_{pn}" for pn, pt in zip(cinfo.param_names, cinfo.typ.params)]
+        params_c = ["JnHeader *jn_env_raw"] + [f"{self._c_type(pt)} {self._user_name(pn)}" for pn, pt in zip(cinfo.param_names, cinfo.typ.params)]
         self._emit_line(0, f"static {ret_c} {fn_name}({', '.join(params_c)}) {{")
         if cinfo.captures:
             self._emit_line(1, f"{env_struct} *jn_env = ({env_struct} *)jn_env_raw;")
             for cname, ctype in cinfo.captures:
-                self._emit_line(1, f"{self._c_type(ctype)} jn_{cname} = jn_env->jn_{cname};")
-                r = self._retain_stmt(f"jn_{cname}", ctype)
+                cu = self._user_name(cname)
+                self._emit_line(1, f"{self._c_type(ctype)} {cu} = jn_env->{cu};")
+                r = self._retain_stmt(cu, ctype)
                 if r:
                     self._emit_line(1, r)
-                    self._track_local(f"jn_{cname}", ctype)
+                    self._track_local(cu, ctype)
         else:
             self._emit_line(1, "(void)jn_env_raw;")
         for pn, pt in zip(cinfo.param_names, cinfo.typ.params):
-            r = self._retain_stmt(f"jn_{pn}", pt)
+            pu = self._user_name(pn)
+            r = self._retain_stmt(pu, pt)
             if r:
                 self._emit_line(1, r)
-                self._track_local(f"jn_{pn}", pt)
+                self._track_local(pu, pt)
 
         if cinfo.block_body is not None:
             for st in cinfo.block_body.statements:
@@ -1141,8 +1155,9 @@ class CEmitter:
             env_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{env_struct} *{env_tmp} = ({env_struct} *)jn_arc_alloc(sizeof({env_struct}), {drop_fn});")
             for cname, ctype in cinfo.captures:
-                self._emit_line(indent, f"{env_tmp}->jn_{cname} = jn_{cname};")
-                r = self._retain_stmt(f"{env_tmp}->jn_{cname}", ctype)
+                cu = self._user_name(cname)
+                self._emit_line(indent, f"{env_tmp}->{cu} = {cu};")
+                r = self._retain_stmt(f"{env_tmp}->{cu}", ctype)
                 if r:
                     self._emit_line(indent, r)
             env_ptr = f"(JnHeader *){env_tmp}"
@@ -1212,8 +1227,9 @@ class CEmitter:
         if kind == "enum":
             ename, vname = self.check.enum_ctors[id(mc)]
             vinfo = self.check.enums[ename].variant_map[vname]
+            ut = self._user_type_name(ename)
             tmp = self._fresh_tmp()
-            self._emit_line(indent, f"struct jn_{ename} *{tmp} = (struct jn_{ename} *)jn_arc_alloc(sizeof(struct jn_{ename}), jn_{ename}_drop);")
+            self._emit_line(indent, f"struct {ut} *{tmp} = (struct {ut} *)jn_arc_alloc(sizeof(struct {ut}), {ut}_drop);")
             self._emit_line(indent, f"{tmp}->tag = {vinfo.tag};")
             self._push_temp_scope()
             self._track_temp(tmp, ret_t)
@@ -1606,9 +1622,9 @@ class CEmitter:
         arg_list_c = ", ".join(t for t, _ in arg_tmps)
         res_tmp = ""
         if sig.return_type == UNIT:
-            self._emit_line(indent, f"jn_{name}({arg_list_c});")
+            self._emit_line(indent, f"{self._user_fn_name(name)}({arg_list_c});")
         else:
             res_tmp = self._fresh_tmp()
-            self._emit_line(indent, f"{self._c_type(sig.return_type)} {res_tmp} = jn_{name}({arg_list_c});")
+            self._emit_line(indent, f"{self._c_type(sig.return_type)} {res_tmp} = {self._user_fn_name(name)}({arg_list_c});")
         self._pop_temp_scope(indent, release=True)
         return res_tmp
