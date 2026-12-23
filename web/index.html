@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JANUS Online Compiler &amp; Guide</title>
+  <meta name="description" content="Write, run, inspect generated C11, and learn the JANUS programming language right in your browser." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">J</div>
+      <div>
+        <div class="brand-title">JANUS <span class="badge">v0.3</span></div>
+        <div class="brand-sub">Readable like Python. Safe like Rust. Low-level like C.</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="playground" role="tab" aria-selected="true">Playground</button>
+      <button class="nav-tab" data-tab="guide" role="tab" aria-selected="false">Language Guide</button>
+      <button class="nav-tab" data-tab="about" role="tab" aria-selected="false">Architecture</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span id="status-pill" class="status-pill status-loading">Loading compiler…</span>
+      <button id="theme-toggle" class="btn btn-ghost" title="Toggle light/dark theme">☀</button>
+      <a class="btn btn-ghost" href="https://github.com/kushi2-droid/JANUS" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <!-- PLAYGROUND VIEW -->
+  <main id="tab-playground" class="view active">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <label class="select-label" for="example-select">Example</label>
+        <select id="example-select" class="select"></select>
+        <button id="btn-run" class="btn btn-primary" disabled>▶ Run <kbd>Ctrl+↵</kbd></button>
+        <button id="btn-c11" class="btn btn-secondary" disabled>View C11</button>
+      </div>
+      <div class="toolbar-right">
+        <button id="btn-share" class="btn btn-ghost">Share Link</button>
+        <button id="btn-download" class="btn btn-ghost">Download .jn</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <section class="pane editor-pane">
+        <div class="pane-header">
+          <span>main.jn</span>
+          <span class="pane-hint">No semicolons · Newline ends statement</span>
+        </div>
+        <div class="editor-wrap">
+          <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
+          <textarea id="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="JANUS source code editor"></textarea>
+        </div>
+        <div class="stdin-bar">
+          <div class="pane-header stdin-header">
+            <span>stdin (for <code>read_int()</code>, one value per line)</span>
+          </div>
+          <textarea id="stdin-input" placeholder="e.g.&#10;15&#10;27" spellcheck="false" aria-label="Program stdin input"></textarea>
+        </div>
+      </section>
+
+      <section class="pane output-pane">
+        <div class="pane-header output-tabs">
+          <button class="out-tab active" data-out="stdout">Output</button>
+          <button class="out-tab" data-out="c11">Generated C11</button>
+          <span id="run-meta" class="pane-hint"></span>
+        </div>
+        <pre id="stdout-view" class="console-view">Click "Run" once the compiler finishes loading.</pre>
+        <pre id="c11-view" class="console-view hidden">Click "Run" or "View C11" to inspect exact C11 output for GCC/Clang (-std=c11 -Wall -Wextra -Werror).</pre>
+      </section>
+    </div>
+
+    <footer class="note-bar">
+      Runs the <strong>real JANUS compiler</strong> (lexer, parser, monomorphizer, type checker, C11 emitter) in WebAssembly via Pyodide with zero backend server. Program output executes via the browser AST runner matching checked <code>i64</code> math and bounds safety; copy the <strong>Generated C11</strong> tab to compile natively with <code>gcc -std=c11 -Wall -Wextra -Werror</code>.
+    </footer>
+  </main>
+
+  <!-- LANGUAGE GUIDE VIEW -->
+  <main id="tab-guide" class="view guide-view">
+    <aside class="guide-sidebar">
+      <input id="guide-search" type="search" class="guide-search" placeholder="Filter guide…" aria-label="Filter guide sections" />
+      <a href="#g-start">1. Quick Start</a>
+      <a href="#g-syntax">2. Syntax &amp; Types</a>
+      <a href="#g-vars">3. Variables &amp; Functions</a>
+      <a href="#g-flow">4. Control Flow</a>
+      <a href="#g-collections">5. Strings, Lists, Maps &amp; Sets</a>
+      <a href="#g-types">6. Structs, Enums &amp; match</a>
+      <a href="#g-oop">7. Methods &amp; Interfaces</a>
+      <a href="#g-errors">8. Optionals, Result &amp; ?</a>
+      <a href="#g-gen">9. Generics &amp; Closures</a>
+      <a href="#g-arc">10. ARC &amp; Weak Refs</a>
+      <a href="#g-builtins">11. Built-Ins Cheat Sheet</a>
+      <a href="#g-local">12. Local CLI Usage</a>
+    </aside>
+
+    <article class="guide-content" id="guide-content">
+      <h1>JANUS Language Guide <span class="badge">v0.3</span></h1>
+      <p class="lead">Statically typed, readable like Python, safe like Rust, low-level like C. Every example below has a <strong>Try in Editor</strong> button.</p>
+
+      <section id="g-start" class="guide-section">
+        <h2>1. Quick Start</h2>
+        <p>Every JANUS program starts with <code>fn main()</code>. Statements end at a newline (no semicolons), blocks use <code>{ ... }</code>, and comments start with <code>//</code>.</p>
+        <div class="code-card" data-example="hello">
+          <div class="code-card-head"><span>hello.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>fn main() {
+    let name = "World"
+    print("Hello, {name}!")
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-syntax" class="guide-section">
+        <h2>2. Syntax &amp; Core Types</h2>
+        <table class="doc-table">
+          <thead><tr><th>Type</th><th>Examples</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>i64</code></td><td><code>0</code>, <code>42</code>, <code>-9223372036854775808</code></td><td>Checked overflow, division/modulo by zero</td></tr>
+            <tr><td><code>f64</code></td><td><code>3.14</code>, <code>0.0</code>, <code>-1.5</code></td><td>Decimal point required; explicit <code>to_f64</code>/<code>to_i64</code>; IEEE-754 <code>/ 0.0</code></td></tr>
+            <tr><td><code>char</code></td><td><code>'a'</code>, <code>'\n'</code>, <code>'\''</code></td><td>Unicode scalar value; escapes <code>\n \t \r \\ \'</code></td></tr>
+            <tr><td><code>bool</code></td><td><code>true</code>, <code>false</code></td><td>No implicit conversion to/from numbers</td></tr>
+            <tr><td><code>String</code></td><td><code>"hi"</code>, <code>"x={x} {{ok}}"</code></td><td>ARC-managed UTF-8; <code>{{</code>/<code>}}</code> escape braces</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Operator precedence (highest → lowest):</strong> postfix (<code>()</code>, <code>.</code>, <code>[]</code>, <code>?</code>) → unary <code>-</code> → <code>* / %</code> → <code>+ -</code> → <code>&lt; &lt;= &gt; &gt;=</code> → <code>== !=</code> → <code>not</code> → <code>and</code> → <code>or</code>.</p>
+        <p><strong>Guaranteed evaluation order:</strong> Left-to-right everywhere — never relies on C's unspecified evaluation order.</p>
+      </section>
+
+      <section id="g-vars" class="guide-section">
+        <h2>3. Variables, Mutability &amp; Functions</h2>
+        <ul>
+          <li><code>let x = 10</code> is <strong>immutable</strong> by default with type inference.</li>
+          <li><code>let mut count = 0</code> allows reassignment (and mutating struct fields, lists, maps, or sets).</li>
+          <li>Variable shadowing inside the same function is forbidden for clarity.</li>
+          <li>Top-level functions support forward calls and mutual recursion via two-pass resolution.</li>
+        </ul>
+        <div class="code-card">
+          <div class="code-card-head"><span>functions.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>fn main() {
+    print("fib(8) = {fib(8)}")
+}
+
+fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-flow" class="guide-section">
+        <h2>4. Control Flow</h2>
+        <p>No parentheses are required on conditions. <code>else</code> must follow <code>}</code> on the same line (<code>} else {</code>). Boolean operators <code>and</code> / <code>or</code> short-circuit left-to-right.</p>
+        <div class="code-card">
+          <div class="code-card-head"><span>loops.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>fn main() {
+    let mut sum = 0
+    for i in 1..6 {
+        if i == 3 {
+            continue
+        }
+        sum = sum + i
+    }
+    print("sum = {sum}")
+
+    let items = ["a", "b", "stop", "c"]
+    for item in items {
+        if item == "stop" {
+            break
+        }
+        print(item)
+    }
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-collections" class="guide-section">
+        <h2>5. Strings, Lists <code>[T]</code>, <code>Map&lt;K, V&gt;</code> &amp; <code>Set&lt;T&gt;</code></h2>
+        <p>All collections are ARC-managed and bounds-checked. Empty lists/maps/sets require a type annotation, and mutations require <code>let mut</code>.</p>
+        <div class="code-card">
+          <div class="code-card-head"><span>collections.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>fn main() {
+    let mut xs: [i64] = []
+    push(xs, 10)
+    push(xs, 20)
+    xs[0] = 99
+    print("len={len(xs)}, first={xs[0]}, popped={pop(xs)}")
+
+    let mut counts: Map<String, i64> = map_new()
+    map_set(counts, "janus", 3)
+    match map_get(counts, "janus") {
+        some(v) => print("found: {v}")
+        none => print("missing")
+    }
+
+    let mut seen: Set<String> = set_new()
+    set_add(seen, "safe")
+    set_add(seen, "safe")
+    print("unique={len(seen)}")
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-types" class="guide-section">
+        <h2>6. Structs, Recursive Enums &amp; Exhaustive <code>match</code></h2>
+        <p>Both <code>struct</code> and <code>enum</code> are ARC-managed, so recursive AST trees work naturally. <code>match</code> checks exhaustiveness at compile time.</p>
+        <div class="code-card">
+          <div class="code-card-head"><span>enum_match.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>enum Expr {
+    Num(i64)
+    Add(Expr, Expr)
+    Neg(Expr)
+}
+
+fn eval(e: Expr) -> i64 {
+    return match e {
+        Expr.Num(n) => n
+        Expr.Add(a, b) => eval(a) + eval(b)
+        Expr.Neg(x) => -eval(x)
+    }
+}
+
+fn main() {
+    let tree = Expr.Add(Expr.Num(50), Expr.Neg(Expr.Num(8)))
+    print(eval(tree))
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-oop" class="guide-section">
+        <h2>7. Methods (<code>impl</code>) &amp; Interfaces</h2>
+        <p>Methods take <code>self</code> (immutable) or <code>mut self</code> (requires <code>let mut</code> at the call site). Interfaces use fat-pointer dynamic dispatch so heterogeneous lists like <code>[Shape]</code> work cleanly.</p>
+        <div class="code-card">
+          <div class="code-card-head"><span>interfaces.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>interface Shape {
+    fn area(self) -> f64
+}
+
+struct Rect {
+    w: f64
+    h: f64
+}
+
+struct Circle {
+    r: f64
+}
+
+impl Shape for Rect {
+    fn area(self) -> f64 { return self.w * self.h }
+}
+impl Shape for Circle {
+    fn area(self) -> f64 { return 3.14 * self.r * self.r }
+}
+
+fn main() {
+    let shapes: [Shape] = [Rect { w: 3.0, h: 4.0 }, Circle { r: 2.0 }]
+    for s in shapes {
+        print(s.area())
+    }
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-errors" class="guide-section">
+        <h2>8. Optionals (<code>T?</code>), <code>Result&lt;T, E&gt;</code> &amp; Postfix <code>?</code></h2>
+        <p>Use <code>none</code>/<code>some(v)</code> for optional values and <code>ok(v)</code>/<code>err(e)</code> for fallible results. Postfix <code>?</code> unwraps or early-returns the error while releasing all active ARC locals and partial temporaries.</p>
+        <div class="code-card">
+          <div class="code-card-head"><span>errors.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>fn safe_div(a: i64, b: i64) -> Result<i64, String> {
+    if b == 0 {
+        return err("division by zero")
+    }
+    return ok(a / b)
+}
+
+fn compute(a: i64, b: i64) -> Result<i64, String> {
+    let first = safe_div(a, b)?
+    return safe_div(first, 2)
+}
+
+fn main() {
+    match compute(20, 2) {
+        ok(v) => print("ok: {v}")
+        err(e) => print("err: {e}")
+    }
+    match compute(20, 0) {
+        ok(v) => print("ok: {v}")
+        err(e) => print("err: {e}")
+    }
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-gen" class="guide-section">
+        <h2>9. Generics &amp; Closures</h2>
+        <p>Generics use compile-time monomorphization (zero boxing). Closures use <code>|x: i64| x * 2</code> or block syntax <code>|x: i64| -&gt; i64 { ... }</code> with ARC-captured environments.</p>
+        <div class="code-card">
+          <div class="code-card-head"><span>generics_closures.jn</span><button class="btn-try">Try in Editor →</button></div>
+          <pre><code>fn pick_first<T>(a: T, b: T) -> T {
+    return a
+}
+
+fn apply_all(xs: [i64], f: fn(i64) -> i64) -> [i64] {
+    let mut out: [i64] = []
+    for x in xs {
+        push(out, f(x))
+    }
+    return out
+}
+
+fn main() {
+    print(pick_first<String>("yes", "no"))
+    let mult = 3
+    let scaled = apply_all([1, 2, 3, 4], |n: i64| n * mult)
+    for v in scaled {
+        print(v)
+    }
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="g-arc" class="guide-section">
+        <h2>10. Memory Model: ARC &amp; Weak References</h2>
+        <ul>
+          <li><strong>Two-phase teardown:</strong> destroy payload &amp; child refs when <code>strong == 0</code>; free header when <code>strong == 0 &amp;&amp; weak == 0</code>.</li>
+          <li><strong>Non-recursive drop:</strong> iterative trampoline worklist drops 1,000,000-node lists with O(1) C stack frames.</li>
+          <li><strong>Break cycles with <code>weak</code>:</strong> declare <code>weak parent: Node</code> and use <code>is_alive(w)</code>, <code>weak_upgrade(w) -&gt; Node?</code>, or <code>weak_get(w) -&gt; Node</code>.</li>
+          <li><strong>Self-assignment safe:</strong> always retains new value before releasing old value.</li>
+        </ul>
+      </section>
+
+      <section id="g-builtins" class="guide-section">
+        <h2>11. Built-Ins Cheat Sheet</h2>
+        <table class="doc-table">
+          <thead><tr><th>Built-In</th><th>Signature</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>print(x)</code></td><td><code>i64|f64|char|bool|String -&gt; unit</code></td><td>Print value + newline</td></tr>
+            <tr><td><code>read_int()</code></td><td><code>-&gt; i64</code></td><td>Read base-10 integer from stdin</td></tr>
+            <tr><td><code>random(min, max)</code></td><td><code>(i64, i64) -&gt; i64</code></td><td>Inclusive unbiased random integer</td></tr>
+            <tr><td><code>to_f64(n)</code> / <code>to_i64(x)</code></td><td><code>i64 &lt;-&gt; f64</code></td><td>Explicit numeric conversion</td></tr>
+            <tr><td><code>char_at(s, i)</code></td><td><code>(String, i64) -&gt; char</code></td><td>Bounds-checked UTF-8 char access</td></tr>
+            <tr><td><code>is_digit(c)</code> / <code>char_to_i64(c)</code></td><td><code>char -&gt; bool / i64</code></td><td>Character helpers</td></tr>
+            <tr><td><code>len(x)</code></td><td><code>String|[T]|Map|Set -&gt; i64</code></td><td>Length / entry count</td></tr>
+            <tr><td><code>push</code> / <code>pop</code></td><td>mut <code>[T]</code></td><td>Append / remove last element</td></tr>
+            <tr><td><code>map_new/set/get/has/remove/keys</code></td><td><code>Map&lt;K, V&gt;</code></td><td>Hash map operations</td></tr>
+            <tr><td><code>set_new/add/has/remove/items</code></td><td><code>Set&lt;T&gt;</code></td><td>Hash set operations</td></tr>
+            <tr><td><code>is_alive</code> / <code>weak_get</code> / <code>weak_upgrade</code></td><td><code>weak T</code></td><td>Weak reference inspection &amp; upgrade</td></tr>
+            <tr><td><code>some</code> / <code>is_some</code> / <code>unwrap</code></td><td><code>T?</code></td><td>Optional helpers</td></tr>
+            <tr><td><code>ok</code> / <code>err</code></td><td><code>Result&lt;T, E&gt;</code></td><td>Result constructors</td></tr>
+            <tr><td><code>term_init/restore</code>, <code>read_key</code>, <code>sleep_ms</code>, <code>clear_screen</code>, <code>print_at</code></td><td>Terminal I/O</td><td>Used by Terminal Snake</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="g-local" class="guide-section">
+        <h2>12. Running Locally (Native C11 Executables)</h2>
+        <p>Clone the repo and run with Python 3.12+ and GCC/Clang (no external pip dependencies):</p>
+        <pre class="cli-block"><code>git clone https://github.com/kushi2-droid/JANUS.git
+cd JANUS
+
+python -m compiler.cli run examples/guessing_game.jn
+python -m compiler.cli run games/snake.jn
+python -m compiler.cli run examples/expr_eval.jn
+python -m compiler.cli build examples/expr_eval.jn -o expr_eval
+python -m compiler.cli coverage
+python -m unittest discover -s tests -v</code></pre>
+      </section>
+    </article>
+  </main>
+
+  <!-- ARCHITECTURE VIEW -->
+  <main id="tab-about" class="view about-view">
+    <h1>How JANUS Works</h1>
+    <p class="lead">One language. Two levels of control. Full compiler frontend in Python 3 stdlib; safe runtime in portable C11 (<code>-std=c11 -Wall -Wextra -Werror</code>).</p>
+
+    <div class="diagram-grid">
+      <figure class="diagram-card">
+        <img src="./images/janus_roadmap_banner.jpg" alt="JANUS Roadmap Banner" />
+        <figcaption>Roadmap: v0.1 Guessing Game → v0.2 Terminal Snake → v0.3 Expression Evaluator → v0.4+ Files, Raylib &amp; Systems.</figcaption>
+      </figure>
+      <figure class="diagram-card">
+        <img src="./images/janus_pipeline.jpg" alt="JANUS Compiler Pipeline" />
+        <figcaption>8-stage pipeline: source → lexer → parser → monomorphizer → type checker → C11 emitter → GCC/Clang + runtime → executable.</figcaption>
+      </figure>
+      <figure class="diagram-card">
+        <img src="./images/janus_arc_memory.jpg" alt="JANUS ARC Memory Model" />
+        <figcaption>Two-phase ARC teardown with non-recursive trampoline drop and weak-reference cycle breaking.</figcaption>
+      </figure>
+    </div>
+
+    <div class="about-links">
+      <a class="btn btn-primary" href="https://github.com/kushi2-droid/JANUS" target="_blank" rel="noopener">View Repository on GitHub</a>
+      <a class="btn btn-secondary" href="https://github.com/kushi2-droid/JANUS/blob/main/docs/JANUS_COMPLETE_GUIDE.md" target="_blank" rel="noopener">Read 14-Page Complete Guide</a>
+    </div>
+  </main>
+
+  <script src="./examples.js"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
