@@ -196,6 +196,16 @@ fn main() {
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines(), ["what??!", "a??=b??/c"])
 
+    def test_bug8_deeply_nested_parentheses_report_diagnostic(self) -> None:
+        from compiler.diagnostics import JanusError
+        from compiler.lexer import Lexer
+        from compiler.parser import Parser
+
+        deep = "fn main() {\n    let x = " + ("(" * 500) + "1" + (")" * 500) + "\n    print(x)\n}\n"
+        with self.assertRaises(JanusError) as ctx:
+            Parser(Lexer(deep, "deep.jn").tokenize()).parse()
+        self.assertIn("nesting", ctx.exception.message.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

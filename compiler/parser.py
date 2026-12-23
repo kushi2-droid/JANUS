@@ -59,6 +59,7 @@ from compiler.lexer import Token
 
 INT64_MAX = (1 << 63) - 1
 INT64_MIN_MAG = 1 << 63
+MAX_EXPR_DEPTH = 64
 
 
 class Parser:
@@ -68,6 +69,7 @@ class Parser:
         self.tokens = tokens
         self.pos = 0
         self.delim_depth = 0
+        self.expr_depth = 0
         self.allow_struct_lit = True
 
     def _current(self) -> Token:
@@ -669,6 +671,16 @@ class Parser:
         return ClosureExpr(params=params, return_type=ret, body=body, file=pipe.file, line=pipe.line, column=pipe.column)
 
     def _parse_expr(self, allow_struct_lit: Optional[bool] = None) -> Expr:
+        self.expr_depth += 1
+        if self.expr_depth > MAX_EXPR_DEPTH:
+            tok = self._current()
+            raise JanusError(
+                tok.file,
+                tok.line,
+                tok.column,
+                f"expression nesting exceeds maximum depth ({MAX_EXPR_DEPTH})",
+                "flatten the expression or break it into intermediate 'let' bindings",
+            )
         prev = self.allow_struct_lit
         if allow_struct_lit is not None:
             self.allow_struct_lit = allow_struct_lit
@@ -676,6 +688,7 @@ class Parser:
             return self._parse_or()
         finally:
             self.allow_struct_lit = prev
+            self.expr_depth -= 1
 
     def _parse_or(self) -> Expr:
         expr = self._parse_and()

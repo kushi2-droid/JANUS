@@ -72,6 +72,22 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 | v0.3-08 | Coverage expansion for v0.3-unlocked tasks | Added 11 new programs (`F03`, `F04`, `S01`, `S03`, `S04`, `L01`, `L02`, `T05`, `T09`, `E02`, `E04`); score **17 / 100** | Zero weakened tasks; all pass with `live_allocs == 0` | Done |
 | v0.3-09 | v0.3 Milestone: Expression Evaluator (`examples/expr_eval.jn`) & tag `v0.3` | Evaluates arithmetic with precedence, parens, unary `-`, floats, and `live_allocs == 0` | Syntax error / div-by-zero / mismatched paren returns clean `err(...)` | Done |
 
-## Known Bugs
+## Post-v0.3 Bug-Fix Pass
 
-None.
+| Bug | Fix | Commit | Regression Test | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Defined `#define _POSIX_C_SOURCE 200809L` under `#ifndef _WIN32` before all includes in `runtime/jn_term.c` so `nanosleep` is visible under `-std=c11` on Linux | `b541a38` | `test_posix_feature_test_macro_before_includes` | Fixed (Windows verified; Linux build not executed locally — WSL not installed) |
+| 2 | Added `_push_temp_scope` / `_track_temp` / `_pop_temp_scope` in `compiler/emitter.py` so `?` releases already-initialized partial temps (structs, calls, lists, concat, interpolation, method calls, index/field assign) | `87201b1` | `test_bug2_no_leak_on_try_in_partial_expressions` | Fixed (`live_allocs == 0`) |
+| 3 | Replaced recursive `jn_arc_release` with an iterative trampoline worklist in `runtime/jn_arc.c` (covers structs, enums, lists, maps, sets, closures, interfaces) | `069ef36` | `test_bug3_non_recursive_drop_million_nodes` | Fixed (1M nodes, `live_allocs == 0`) |
+| 4 | Registered nested `let`, `for`, and `match` arm bindings as closure locals in `compiler/checker.py` so they are never misclassified as captures | `a7c933b` | `test_bug4_closure_nested_locals_for_and_match_not_captured` | Fixed |
+| 5 | Stored declared closure signatures in `CheckResult.closure_call_types` and coerced arguments at closure call sites in `compiler/emitter.py` | `d7347c5` | `test_bug5_closure_argument_coercion` | Fixed (`i64 -> i64?`, `Tag -> Label`) |
+| 6 | Separated C symbol namespaces: runtime `jn_*`, temps/helpers `jn_tmp_*` / `jn_opt_*` / etc., user vars/fields `jn_u_*`, user free fns `jn_uf_*`, user methods `jn_um_*`, user types `jn_ut_*` | `a8fef69` | `test_bug6_no_name_collisions_with_temps_or_runtime` | Fixed |
+| 7 | Escaped `?` as `\?` in `_c_string_literal` in `compiler/emitter.py` to prevent C11 trigraph conversion under `-Werror=trigraphs` | `ea2b30e` | `test_bug7_trigraph_question_mark_escaped` | Fixed |
+| 8 | Added `MAX_EXPR_DEPTH = 64` guard in `Parser._parse_expr` (`compiler/parser.py`) to report a `JanusError` diagnostic instead of Python `RecursionError` | *(this commit)* | `test_bug8_deeply_nested_parentheses_report_diagnostic` | Fixed |
+
+## Known Bugs & Open Items
+
+- **Linux runtime compile verification:** WSL is not installed on this Windows host, so `runtime/jn_term.c`'s `#else` POSIX branch (`_POSIX_C_SOURCE 200809L`) was verified structurally by test rather than compiled on Linux GCC/Clang.
+- **Deep non-expression nesting:** Statement blocks (`{ { ... } }`) and deeply nested generic type expressions do not yet have a depth cap matching `MAX_EXPR_DEPTH`.
+- **v0.1/v0.2/v0.3 test suite:** **49 / 49** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks.
+- **Note:** `tests/test_emitter.py` was updated in `a8fef69` to assert `jn_u_int` (matching the new collision-free user prefix `jn_u_`).
