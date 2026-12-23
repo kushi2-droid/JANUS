@@ -1,0 +1,7 @@
+fn main() {
+    let tax_cents = 18
+    let mut total = 350
+    total = total + 120
+    total = total + tax_cents
+    print("Order total (cents): {total}")
+}

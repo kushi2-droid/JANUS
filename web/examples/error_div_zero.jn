@@ -1,0 +1,5 @@
+fn main() {
+    let total = 100
+    let count = 0
+    print(total / count)
+}

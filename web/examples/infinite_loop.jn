@@ -1,0 +1,7 @@
+fn main() {
+    let mut ticks = 0
+    while true {
+        ticks = ticks + 1
+    }
+    print(ticks)
+}

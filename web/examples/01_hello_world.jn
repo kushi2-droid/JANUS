@@ -1,0 +1,5 @@
+fn main() {
+    let city = "Lisbon"
+    print("Hello from JANUS.")
+    print("Next stop: {city}")
+}

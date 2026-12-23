@@ -1,0 +1,15 @@
+fn pick_first<T>(a: T, b: T) -> T {
+    return a
+}
+
+fn wrap_in_list<T>(item: T) -> [T] {
+    return [item]
+}
+
+fn main() {
+    print(pick_first<i64>(10, 20))
+    print(pick_first<String>("north", "south"))
+
+    let readings = wrap_in_list<f64>(19.5)
+    print("readings[0]: {readings[0]}")
+}

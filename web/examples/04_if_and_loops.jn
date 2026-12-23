@@ -1,0 +1,26 @@
+fn main() {
+    let order = 45
+    let member = false
+    if order >= 50 or member {
+        print("Shipping: free")
+    } else if order >= 25 {
+        print("Shipping: $4")
+    } else {
+        print("Shipping: $8")
+    }
+
+    let mut steps = 0
+    for day in 1..6 {
+        if day == 3 {
+            continue
+        }
+        steps = steps + day * 1000
+    }
+    print("Steps (skipping day 3): {steps}")
+
+    let mut countdown = 3
+    while countdown > 0 {
+        print("T-{countdown}")
+        countdown = countdown - 1
+    }
+}

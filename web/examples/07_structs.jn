@@ -1,0 +1,15 @@
+struct LineItem {
+    name: String
+    qty: i64
+    unit_cents: i64
+}
+
+fn line_total(item: LineItem) -> i64 {
+    return item.qty * item.unit_cents
+}
+
+fn main() {
+    let mut paper = LineItem { name: "Notebook", qty: 2, unit_cents: 450 }
+    paper.qty = 3
+    print("{paper.name} x{paper.qty} = {line_total(paper)} cents")
+}

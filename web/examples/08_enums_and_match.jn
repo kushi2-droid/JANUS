@@ -1,0 +1,18 @@
+enum Expr {
+    Num(i64)
+    Add(Expr, Expr)
+    Neg(Expr)
+}
+
+fn eval(expr: Expr) -> i64 {
+    return match expr {
+        Expr.Num(n) => n
+        Expr.Add(left, right) => eval(left) + eval(right)
+        Expr.Neg(inner) => -eval(inner)
+    }
+}
+
+fn main() {
+    let tree = Expr.Add(Expr.Num(50), Expr.Neg(Expr.Num(8)))
+    print("Value: {eval(tree)}")
+}

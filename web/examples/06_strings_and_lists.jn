@@ -1,0 +1,17 @@
+fn main() {
+    let note = "milk" + ", " + "bread"
+    print("Note ({len(note)} bytes): {note}")
+
+    let mut items: [String] = []
+    push(items, "milk")
+    push(items, "bread")
+    push(items, "eggs")
+    items[1] = "sourdough"
+
+    let removed = pop(items)
+    print("Removed: {removed}")
+    print("Remaining: {len(items)}")
+    for item in items {
+        print("- {item}")
+    }
+}

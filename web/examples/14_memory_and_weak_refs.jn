@@ -1,0 +1,30 @@
+struct Parent {
+    name: String
+}
+
+struct Child {
+    label: String
+    weak parent: Parent
+}
+
+fn show_parent(w: weak Parent) {
+    print("parent alive: {is_alive(w)}")
+    match weak_upgrade(w) {
+        some(p) => print("parent name: {p.name}")
+        none => print("parent name: gone")
+    }
+}
+
+fn make_dangling() -> Child {
+    let temp = Parent { name: "temp" }
+    return Child { label: "orphan", parent: temp }
+}
+
+fn main() {
+    let root = Parent { name: "root" }
+    let leaf = Child { label: "leaf", parent: root }
+    show_parent(leaf.parent)
+
+    let detached = make_dangling()
+    show_parent(detached.parent)
+}

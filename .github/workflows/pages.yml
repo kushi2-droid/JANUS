@@ -21,14 +21,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify all web lesson and playground examples
+        run: python3 scripts/verify_web_examples.py
+
       - name: Assemble static site
         run: |
           rm -rf site
-          mkdir -p site/compiler site/images
+          mkdir -p site/compiler site/examples
           cp -r web/* site/
+          cp examples/expr_eval.jn site/examples/expr_eval.jn
           cp compiler/__init__.py compiler/diagnostics.py compiler/ast_nodes.py compiler/lexer.py compiler/parser.py compiler/monomorph.py compiler/checker.py compiler/emitter.py site/compiler/
-          cp docs/images/*.jpg site/images/
-          sed -i "s|\./style\.css|./style.css?v=${GITHUB_SHA}|g; s|\./examples\.js|./examples.js?v=${GITHUB_SHA}|g; s|\./app\.js|./app.js?v=${GITHUB_SHA}|g" site/index.html
+          sed -i "s|\./style\.css|./style.css?v=${GITHUB_SHA}|g; s|\./lessons\.js|./lessons.js?v=${GITHUB_SHA}|g; s|\./app\.js|./app.js?v=${GITHUB_SHA}|g" site/index.html
+          sed -i "s|\./worker\.js|./worker.js?v=${GITHUB_SHA}|g" site/app.js
           touch site/.nojekyll
 
       - name: Upload Pages artifact

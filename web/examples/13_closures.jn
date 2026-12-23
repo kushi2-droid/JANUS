@@ -1,0 +1,17 @@
+fn transform(prices: [i64], f: fn(i64) -> i64) -> [i64] {
+    let mut out: [i64] = []
+    for p in prices {
+        push(out, f(p))
+    }
+    return out
+}
+
+fn main() {
+    let discount = 50
+    let sale = transform([300, 450, 200], |price: i64| -> i64 {
+        return price - discount
+    })
+    for p in sale {
+        print("sale: {p} cents")
+    }
+}

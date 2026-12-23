@@ -92,6 +92,58 @@ class _StructVal:
     type_name: str
     fields: Dict[str, Any]
     alive: bool = True
+    strong: int = 0
+
+
+def _arc_walk(val: Any, delta: int) -> None:
+    """Update reference counts on _StructVal objects so weak refs match C11 ARC."""
+    seen: set[int] = set()
+    stack: List[Any] = [val]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, _StructVal):
+            cur.strong += delta
+            if delta < 0 and cur.strong <= 0 and cur.alive:
+                cur.alive = False
+                if id(cur) not in seen:
+                    seen.add(id(cur))
+                    for fv in cur.fields.values():
+                        if not isinstance(fv, _WeakVal):
+                            stack.append(fv)
+            continue
+        if isinstance(cur, _WeakVal) or cur is None or isinstance(cur, (int, float, bool, str)):
+            continue
+        oid = id(cur)
+        if oid in seen:
+            continue
+        seen.add(oid)
+        if isinstance(cur, list):
+            stack.extend(cur)
+        elif isinstance(cur, dict):
+            for v in cur.values():
+                if isinstance(v, tuple) and len(v) == 2:
+                    stack.extend(v)
+                else:
+                    stack.append(v)
+        elif isinstance(cur, _EnumVal):
+            stack.extend(cur.values)
+        elif isinstance(cur, _OptVal) and cur.has_value:
+            stack.append(cur.value)
+        elif isinstance(cur, _ResVal):
+            stack.append(cur.value)
+
+
+def _retain_val(val: Any) -> None:
+    _arc_walk(val, 1)
+
+
+def _release_val(val: Any) -> None:
+    _arc_walk(val, -1)
+
+
+def _release_scope(scope: Dict[str, Any]) -> None:
+    for v in reversed(list(scope.values())):
+        _release_val(v)
 
 
 @dataclass
@@ -224,48 +276,69 @@ class _Runner:
         saved_scopes = self.scopes
         local: Dict[str, Any] = {}
         if has_self:
+            _retain_val(recv)
             local["self"] = recv
         for p, a in zip(fn.params, args):
+            _retain_val(a)
             local[p.name] = a
         self.scopes = [local]
+        ret_val: Any = None
         try:
             for st in fn.body.statements:
                 self._exec_stmt(st)
             return None
         except _ReturnSignal as ret:
-            return ret.value
+            ret_val = ret.value
+            _retain_val(ret_val)
+            return ret_val
         finally:
+            for sc in reversed(self.scopes):
+                _release_scope(sc)
             self.scopes = saved_scopes
 
     def _exec_block(self, block: Block) -> None:
-        self.scopes.append({})
+        scope: Dict[str, Any] = {}
+        self.scopes.append(scope)
         try:
             for st in block.statements:
                 self._exec_stmt(st)
         finally:
             self.scopes.pop()
+            _release_scope(scope)
 
     def _exec_stmt(self, stmt: Stmt) -> None:
         self._tick()
         if isinstance(stmt, LetStmt):
             val = self._eval_expr(stmt.value)
             val = self._coerce_opt(val, self.check.expr_types[id(stmt.value)], self.check.stmt_var_types[id(stmt)])
+            _retain_val(val)
             self.scopes[-1][stmt.name] = val
         elif isinstance(stmt, AssignStmt):
             val = self._eval_expr(stmt.value)
             val = self._coerce_opt(val, self.check.expr_types[id(stmt.value)], self.check.stmt_var_types[id(stmt)])
             t = stmt.target
             if isinstance(t, VarRef):
+                old = self._lookup(t.name)
+                _retain_val(val)
                 self._assign(t.name, val)
+                _release_val(old)
             elif isinstance(t, FieldAccess):
                 obj = self._eval_expr(t.target)
+                old = obj.fields[t.field]
+                if not isinstance(val, _WeakVal):
+                    _retain_val(val)
                 obj.fields[t.field] = val
+                if not isinstance(old, _WeakVal):
+                    _release_val(old)
             elif isinstance(t, IndexAccess):
                 lst = self._eval_expr(t.target)
                 idx = self._eval_expr(t.index)
                 if idx < 0 or idx >= len(lst):
                     raise _RuntimeTrap("list index out of bounds")
+                old = lst[idx]
+                _retain_val(val)
                 lst[idx] = val
+                _release_val(old)
         elif isinstance(stmt, IfStmt):
             for cond, blk in stmt.branches:
                 if self._eval_expr(cond):
@@ -302,7 +375,9 @@ class _Runner:
                 seq = list(self._eval_expr(stmt.start_or_iter))
                 for item in seq:
                     self._tick()
-                    self.scopes.append({stmt.var_name: item})
+                    _retain_val(item)
+                    scope = {stmt.var_name: item}
+                    self.scopes.append(scope)
                     try:
                         for s in stmt.body.statements:
                             self._exec_stmt(s)
@@ -312,6 +387,7 @@ class _Runner:
                         break
                     finally:
                         self.scopes.pop()
+                        _release_scope(scope)
         elif isinstance(stmt, BreakStmt):
             raise _BreakSignal()
         elif isinstance(stmt, ContinueStmt):
@@ -435,7 +511,10 @@ class _Runner:
             for fname, fexpr in expr.fields:
                 fv = self._eval_expr(fexpr)
                 finfo = sinfo.field_map[fname]
-                fields[fname] = self._coerce_opt(fv, self.check.expr_types[id(fexpr)], finfo.typ)
+                coerced = self._coerce_opt(fv, self.check.expr_types[id(fexpr)], finfo.typ)
+                if not isinstance(coerced, _WeakVal):
+                    _retain_val(coerced)
+                fields[fname] = coerced
             return _StructVal(expr.name, fields)
         if isinstance(expr, MatchExpr):
             subj = self._eval_expr(expr.subject)

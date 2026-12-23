@@ -1,0 +1,19 @@
+fn main() {
+    let mut prices: Map<String, i64> = map_new()
+    map_set(prices, "tea", 300)
+    map_set(prices, "coffee", 450)
+    map_set(prices, "tea", 320)
+
+    print("Menu items: {len(prices)}")
+    match map_get(prices, "tea") {
+        some(p) => print("tea: {p} cents")
+        none => print("tea: not listed")
+    }
+    print("has juice: {map_has(prices, "juice")}")
+
+    let mut days: Set<String> = set_new()
+    set_add(days, "mon")
+    set_add(days, "wed")
+    set_add(days, "mon")
+    print("Unique days: {len(days)}")
+}

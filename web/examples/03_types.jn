@@ -1,0 +1,12 @@
+fn main() {
+    let celsius = 22
+    let fahrenheit = to_f64(celsius) * 1.8 + 32.0
+    let rounded = to_i64(fahrenheit)
+    let code = '7'
+    let ok_temp = fahrenheit >= 68.0 and fahrenheit <= 77.0
+
+    print("C: {celsius}")
+    print("F: {fahrenheit} (truncated: {rounded})")
+    print("In range: {ok_temp}")
+    print("'{code}' is digit: {is_digit(code)}")
+}
