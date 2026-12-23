@@ -1,8 +1,39 @@
-"""AST node definitions for JANUS v0.1."""
+"""AST node definitions for JANUS v0.2."""
 
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple, Union
 
+
+# --- Type expressions ---
+
+@dataclass(frozen=True)
+class SimpleType:
+    name: str  # "i64", "bool", "String", or struct name
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ListType:
+    elem: "TypeNode"
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class WeakType:
+    target: "TypeNode"
+    file: str
+    line: int
+    column: int
+
+
+TypeNode = Union[SimpleType, ListType, WeakType]
+
+
+# --- Expressions ---
 
 @dataclass(frozen=True)
 class IntLit:
@@ -29,6 +60,14 @@ class StringLit:
 
 
 @dataclass(frozen=True)
+class InterpString:
+    parts: List[Union[str, "Expr"]]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
 class VarRef:
     name: str
     file: str
@@ -38,7 +77,7 @@ class VarRef:
 
 @dataclass(frozen=True)
 class UnaryOp:
-    op: str
+    op: str  # "-" or "not"
     operand: "Expr"
     file: str
     line: int
@@ -64,8 +103,58 @@ class Call:
     column: int
 
 
-Expr = Union[IntLit, BoolLit, StringLit, VarRef, UnaryOp, BinaryOp, Call]
+@dataclass(frozen=True)
+class FieldAccess:
+    target: "Expr"
+    field: str
+    file: str
+    line: int
+    column: int
 
+
+@dataclass(frozen=True)
+class IndexAccess:
+    target: "Expr"
+    index: "Expr"
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ListLit:
+    elements: List["Expr"]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class StructLit:
+    name: str
+    fields: List[Tuple[str, "Expr"]]
+    file: str
+    line: int
+    column: int
+
+
+Expr = Union[
+    IntLit,
+    BoolLit,
+    StringLit,
+    InterpString,
+    VarRef,
+    UnaryOp,
+    BinaryOp,
+    Call,
+    FieldAccess,
+    IndexAccess,
+    ListLit,
+    StructLit,
+]
+
+
+# --- Statements ---
 
 @dataclass(frozen=True)
 class Block:
@@ -79,7 +168,7 @@ class Block:
 class LetStmt:
     name: str
     mutable: bool
-    type_ann: Optional[str]
+    type_ann: Optional[TypeNode]
     value: Expr
     file: str
     line: int
@@ -88,7 +177,7 @@ class LetStmt:
 
 @dataclass(frozen=True)
 class AssignStmt:
-    name: str
+    target: Expr  # VarRef, FieldAccess, or IndexAccess
     value: Expr
     file: str
     line: int
@@ -114,6 +203,39 @@ class WhileStmt:
 
 
 @dataclass(frozen=True)
+class ForStmt:
+    var_name: str
+    start_or_iter: Expr
+    end_expr: Optional[Expr]  # non-None for start..end, None for item in list
+    body: Block
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class BreakStmt:
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ContinueStmt:
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ReturnStmt:
+    value: Optional[Expr]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
 class ExprStmt:
     expr: Expr
     file: str
@@ -121,12 +243,64 @@ class ExprStmt:
     column: int
 
 
-Stmt = Union[LetStmt, AssignStmt, IfStmt, WhileStmt, ExprStmt]
+Stmt = Union[
+    LetStmt,
+    AssignStmt,
+    IfStmt,
+    WhileStmt,
+    ForStmt,
+    BreakStmt,
+    ContinueStmt,
+    ReturnStmt,
+    ExprStmt,
+]
+
+
+# --- Top-level items ---
+
+@dataclass(frozen=True)
+class Param:
+    name: str
+    type_node: TypeNode
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class FnDecl:
+    name: str
+    params: List[Param]
+    return_type: Optional[TypeNode]
+    body: Block
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class FieldDecl:
+    name: str
+    type_node: TypeNode
+    is_weak: bool
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class StructDecl:
+    name: str
+    fields: List[FieldDecl]
+    file: str
+    line: int
+    column: int
 
 
 @dataclass(frozen=True)
 class Program:
-    body: Block
+    structs: List[StructDecl]
+    functions: List[FnDecl]
     file: str
     line: int
     column: int

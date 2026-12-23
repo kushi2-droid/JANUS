@@ -31,18 +31,19 @@ fn main() {
 }
 """
         program = _parse(src)
-        self.assertEqual(len(program.body.statements), 3)
-        let_min = program.body.statements[0]
+        self.assertEqual(len(program.functions), 1)
+        self.assertEqual(len(program.functions[0].body.statements), 3)
+        let_min = program.functions[0].body.statements[0]
         self.assertIsInstance(let_min, LetStmt)
         self.assertIsInstance(let_min.value, IntLit)
         self.assertEqual(let_min.value.value, -9223372036854775808)
 
-        let_x = program.body.statements[1]
+        let_x = program.functions[0].body.statements[1]
         self.assertIsInstance(let_x.value, BinaryOp)
         self.assertEqual(let_x.value.op, "+")
         self.assertEqual(let_x.value.right.op, "*")
 
-        loop = program.body.statements[2]
+        loop = program.functions[0].body.statements[2]
         self.assertIsInstance(loop, WhileStmt)
         if_stmt = loop.body.statements[0]
         self.assertIsInstance(if_stmt, IfStmt)
@@ -62,9 +63,12 @@ fn main() {
             _parse("fn main() {\n let x = +1\n}\n")
         self.assertIn("unary '+'", ctx3.exception.message)
 
+        # v0.2: helper functions parse cleanly; bare statements at top level fail cleanly.
+        helper_prog = _parse("fn helper() {\n}\n")
+        self.assertEqual(helper_prog.functions[0].name, "helper")
         with self.assertRaises(JanusError) as ctx4:
-            _parse("fn helper() {\n}\n")
-        self.assertIn("only 'fn main()'", ctx4.exception.message)
+            _parse("let x = 1\n")
+        self.assertIn("expected top-level", ctx4.exception.message)
 
 
 if __name__ == "__main__":

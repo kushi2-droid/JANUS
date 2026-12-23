@@ -1,23 +1,40 @@
-"""Recursive-descent parser for JANUS v0.1."""
+"""Recursive-descent parser for JANUS v0.2."""
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Union
 
 from compiler.ast_nodes import (
     AssignStmt,
     BinaryOp,
     Block,
     BoolLit,
+    BreakStmt,
     Call,
+    ContinueStmt,
     Expr,
     ExprStmt,
+    FieldAccess,
+    FieldDecl,
+    FnDecl,
+    ForStmt,
     IfStmt,
+    IndexAccess,
     IntLit,
+    InterpString,
     LetStmt,
+    ListLit,
+    ListType,
+    Param,
     Program,
+    ReturnStmt,
+    SimpleType,
     Stmt,
     StringLit,
+    StructDecl,
+    StructLit,
+    TypeNode,
     UnaryOp,
     VarRef,
+    WeakType,
     WhileStmt,
 )
 from compiler.diagnostics import JanusError
@@ -28,12 +45,13 @@ INT64_MIN_MAG = 1 << 63
 
 
 class Parser:
-    """Parses a token stream into a JANUS v0.1 Program AST."""
+    """Parses a token stream into a JANUS v0.2 Program AST."""
 
     def __init__(self, tokens: List[Token]) -> None:
         self.tokens = tokens
         self.pos = 0
-        self.paren_depth = 0
+        self.delim_depth = 0
+        self.allow_struct_lit = True
 
     def _current(self) -> Token:
         return self.tokens[self.pos]
@@ -76,53 +94,144 @@ class Parser:
         )
 
     def parse(self) -> Program:
+        start_tok = self._current()
         self._skip_newlines()
-        fn_tok = self._current()
-        if fn_tok.kind != "FN":
+        structs: List[StructDecl] = []
+        functions: List[FnDecl] = []
+
+        if self._current().kind == "EOF":
             raise JanusError(
-                fn_tok.file,
-                fn_tok.line,
-                fn_tok.column,
+                start_tok.file,
+                start_tok.line,
+                start_tok.column,
                 "expected 'fn main() { ... }'",
-                "start your v0.1 program with 'fn main() {'",
+                "start your program with 'fn main() {'",
             )
-        self._advance()
-        name_tok = self._expect(
-            "IDENT",
-            "expected function name 'main'",
-            "use 'fn main() { ... }'",
+
+        while self._current().kind != "EOF":
+            tok = self._current()
+            if tok.kind == "FN":
+                functions.append(self._parse_fn_decl())
+            elif tok.kind == "STRUCT":
+                structs.append(self._parse_struct_decl())
+            else:
+                raise JanusError(
+                    tok.file,
+                    tok.line,
+                    tok.column,
+                    f"expected top-level 'fn' or 'struct' declaration, found '{tok.value or tok.kind}'",
+                    "move statements inside a function such as 'fn main() { ... }'",
+                )
+            self._skip_newlines()
+
+        return Program(
+            structs=structs,
+            functions=functions,
+            file=start_tok.file,
+            line=start_tok.line,
+            column=start_tok.column,
         )
-        if name_tok.value != "main":
-            raise JanusError(
-                name_tok.file,
-                name_tok.line,
-                name_tok.column,
-                f"only 'fn main()' is supported in v0.1 (found '{name_tok.value}')",
-                "put your code inside 'fn main()' for v0.1; user functions arrive in v0.2",
-            )
-        self._expect("LPAREN", "expected '(' after 'main'", "use 'fn main() { ... }'")
-        if self._current().kind != "RPAREN":
-            tok = self._current()
-            raise JanusError(
-                tok.file,
-                tok.line,
-                tok.column,
-                "'main' does not take parameters in v0.1",
-                "remove parameters so it reads 'fn main()'",
-            )
-        self._advance()
-        body = self._parse_block()
+
+    def _parse_type(self) -> TypeNode:
+        tok = self._current()
+        if tok.kind == "WEAK":
+            self._advance()
+            target = self._parse_type()
+            return WeakType(target=target, file=tok.file, line=tok.line, column=tok.column)
+        if tok.kind == "LBRACKET":
+            self._advance()
+            elem = self._parse_type()
+            self._expect("RBRACKET", "expected ']' to close list type", "write list types like '[i64]'")
+            return ListType(elem=elem, file=tok.file, line=tok.line, column=tok.column)
+        if tok.kind == "IDENT":
+            self._advance()
+            return SimpleType(name=tok.value, file=tok.file, line=tok.line, column=tok.column)
+        raise JanusError(
+            tok.file,
+            tok.line,
+            tok.column,
+            f"expected type name, found '{tok.value or tok.kind}'",
+            "use 'i64', 'bool', 'String', '[T]', 'weak T', or a struct name",
+        )
+
+    def _parse_struct_decl(self) -> StructDecl:
+        kw = self._expect("STRUCT", "expected 'struct'")
+        name_tok = self._expect("IDENT", "expected struct name after 'struct'", "give the struct a valid name")
+        self._expect("LBRACE", "expected '{' after struct name", "add '{' to start the struct body")
         self._skip_newlines()
-        if self._current().kind != "EOF":
-            tok = self._current()
-            raise JanusError(
-                tok.file,
-                tok.line,
-                tok.column,
-                f"unexpected token '{tok.value or tok.kind}' after 'fn main()'",
-                "only a single 'fn main()' is allowed in v0.1",
+        fields: List[FieldDecl] = []
+        while self._current().kind != "RBRACE":
+            if self._current().kind == "EOF":
+                raise JanusError(
+                    self._current().file,
+                    self._current().line,
+                    self._current().column,
+                    f"unclosed struct '{name_tok.value}': expected '}}'",
+                    "add a matching '}'",
+                )
+            is_weak = False
+            field_start = self._current()
+            if self._current().kind == "WEAK":
+                is_weak = True
+                self._advance()
+            fname_tok = self._expect("IDENT", "expected field name in struct", "write 'field: Type'")
+            self._expect("COLON", "expected ':' after field name", "write 'field: Type'")
+            ftype = self._parse_type()
+            self._expect_stmt_end()
+            fields.append(
+                FieldDecl(
+                    name=fname_tok.value,
+                    type_node=ftype,
+                    is_weak=is_weak,
+                    file=field_start.file,
+                    line=field_start.line,
+                    column=field_start.column,
+                )
             )
-        return Program(body=body, file=fn_tok.file, line=fn_tok.line, column=fn_tok.column)
+            self._skip_newlines()
+        self._advance()  # consume '}'
+        return StructDecl(name=name_tok.value, fields=fields, file=kw.file, line=kw.line, column=kw.column)
+
+    def _parse_fn_decl(self) -> FnDecl:
+        fn_tok = self._expect("FN", "expected 'fn'")
+        name_tok = self._expect("IDENT", "expected function name after 'fn'", "give the function a valid name")
+        self._expect("LPAREN", f"expected '(' after '{name_tok.value}'")
+        params: List[Param] = []
+        self.delim_depth += 1
+        try:
+            self._skip_newlines()
+            if self._current().kind != "RPAREN":
+                while True:
+                    pname = self._expect("IDENT", "expected parameter name", "write 'name: Type'")
+                    self._expect("COLON", "expected ':' after parameter name", "write 'name: Type'")
+                    ptype = self._parse_type()
+                    params.append(Param(pname.value, ptype, pname.file, pname.line, pname.column))
+                    self._skip_newlines()
+                    if self._current().kind == "COMMA":
+                        self._advance()
+                        self._skip_newlines()
+                        if self._current().kind == "RPAREN":
+                            break
+                        continue
+                    break
+            self._expect("RPAREN", "expected ')' after parameter list", "add a matching ')'")
+        finally:
+            self.delim_depth -= 1
+
+        return_type: Optional[TypeNode] = None
+        if self._current().kind == "ARROW":
+            self._advance()
+            return_type = self._parse_type()
+        body = self._parse_block()
+        return FnDecl(
+            name=name_tok.value,
+            params=params,
+            return_type=return_type,
+            body=body,
+            file=fn_tok.file,
+            line=fn_tok.line,
+            column=fn_tok.column,
+        )
 
     def _parse_block(self) -> Block:
         lbrace = self._expect("LBRACE", "expected '{' to start block", "add '{' before the block body")
@@ -150,6 +259,18 @@ class Parser:
             return self._parse_if()
         if tok.kind == "WHILE":
             return self._parse_while()
+        if tok.kind == "FOR":
+            return self._parse_for()
+        if tok.kind == "BREAK":
+            self._advance()
+            self._expect_stmt_end()
+            return BreakStmt(tok.file, tok.line, tok.column)
+        if tok.kind == "CONTINUE":
+            self._advance()
+            self._expect_stmt_end()
+            return ContinueStmt(tok.file, tok.line, tok.column)
+        if tok.kind == "RETURN":
+            return self._parse_return()
         if tok.kind == "ELSE":
             raise JanusError(
                 tok.file,
@@ -158,9 +279,22 @@ class Parser:
                 "'else' must follow '}' on the same line",
                 "write '} else {' on the same line",
             )
-        if tok.kind == "IDENT" and self._peek().kind == "EQ":
-            return self._parse_assign()
-        expr = self._parse_expr()
+
+        expr = self._parse_expr(allow_struct_lit=True)
+        if self._current().kind == "EQ":
+            if not isinstance(expr, (VarRef, FieldAccess, IndexAccess)):
+                eq_tok = self._current()
+                raise JanusError(
+                    eq_tok.file,
+                    eq_tok.line,
+                    eq_tok.column,
+                    "invalid assignment target",
+                    "assign to a variable, struct field, or list index",
+                )
+            self._advance()
+            value = self._parse_expr(allow_struct_lit=True)
+            self._expect_stmt_end()
+            return AssignStmt(target=expr, value=value, file=tok.file, line=tok.line, column=tok.column)
         self._expect_stmt_end()
         return ExprStmt(expr=expr, file=tok.file, line=tok.line, column=tok.column)
 
@@ -170,27 +304,13 @@ class Parser:
         if self._current().kind == "MUT":
             mutable = True
             self._advance()
-        name_tok = self._expect(
-            "IDENT",
-            "expected variable name after 'let'",
-            "provide a valid identifier name",
-        )
-        type_ann: Optional[str] = None
+        name_tok = self._expect("IDENT", "expected variable name after 'let'", "provide a valid identifier name")
+        type_ann: Optional[TypeNode] = None
         if self._current().kind == "COLON":
             self._advance()
-            type_tok = self._current()
-            if type_tok.kind != "IDENT" or type_tok.value not in ("i64", "bool"):
-                raise JanusError(
-                    type_tok.file,
-                    type_tok.line,
-                    type_tok.column,
-                    f"unknown type '{type_tok.value or type_tok.kind}' in v0.1",
-                    "use 'i64' or 'bool'",
-                )
-            type_ann = type_tok.value
-            self._advance()
+            type_ann = self._parse_type()
         self._expect("EQ", "expected '=' in let binding", "initialize the variable with '= <value>'")
-        value = self._parse_expr()
+        value = self._parse_expr(allow_struct_lit=True)
         self._expect_stmt_end()
         return LetStmt(
             name=name_tok.value,
@@ -202,32 +322,28 @@ class Parser:
             column=let_tok.column,
         )
 
-    def _parse_assign(self) -> AssignStmt:
-        name_tok = self._advance()
-        self._expect("EQ", "expected '=' in assignment")
-        value = self._parse_expr()
+    def _parse_return(self) -> ReturnStmt:
+        ret_tok = self._advance()
+        if self._current().kind in ("NEWLINE", "RBRACE"):
+            self._expect_stmt_end()
+            return ReturnStmt(value=None, file=ret_tok.file, line=ret_tok.line, column=ret_tok.column)
+        val = self._parse_expr(allow_struct_lit=True)
         self._expect_stmt_end()
-        return AssignStmt(
-            name=name_tok.value,
-            value=value,
-            file=name_tok.file,
-            line=name_tok.line,
-            column=name_tok.column,
-        )
+        return ReturnStmt(value=val, file=ret_tok.file, line=ret_tok.line, column=ret_tok.column)
 
     def _parse_if(self) -> IfStmt:
         if_tok = self._advance()
-        cond = self._parse_expr()
+        cond = self._parse_expr(allow_struct_lit=False)
         block = self._parse_block()
         branches: List[Tuple[Expr, Block]] = [(cond, block)]
         else_block: Optional[Block] = None
 
-        # OQ-8: 'else' MUST be on the same line as '}', so do NOT skip newlines here.
+        # OQ-8: 'else' MUST be on the same line as '}'.
         while self._current().kind == "ELSE":
             self._advance()
             if self._current().kind == "IF":
                 self._advance()
-                elif_cond = self._parse_expr()
+                elif_cond = self._parse_expr(allow_struct_lit=False)
                 elif_block = self._parse_block()
                 branches.append((elif_cond, elif_block))
             else:
@@ -244,17 +360,60 @@ class Parser:
 
     def _parse_while(self) -> WhileStmt:
         while_tok = self._advance()
-        cond = self._parse_expr()
+        cond = self._parse_expr(allow_struct_lit=False)
         body = self._parse_block()
-        return WhileStmt(
-            condition=cond,
+        return WhileStmt(condition=cond, body=body, file=while_tok.file, line=while_tok.line, column=while_tok.column)
+
+    def _parse_for(self) -> ForStmt:
+        for_tok = self._advance()
+        var_tok = self._expect("IDENT", "expected loop variable name after 'for'", "write 'for i in 0..10 {'")
+        self._expect("IN", "expected 'in' after loop variable", "write 'for i in start..end {' or 'for x in list {'")
+        start_or_iter = self._parse_expr(allow_struct_lit=False)
+        end_expr: Optional[Expr] = None
+        if self._current().kind == "DOTDOT":
+            self._advance()
+            end_expr = self._parse_expr(allow_struct_lit=False)
+        body = self._parse_block()
+        return ForStmt(
+            var_name=var_tok.value,
+            start_or_iter=start_or_iter,
+            end_expr=end_expr,
             body=body,
-            file=while_tok.file,
-            line=while_tok.line,
-            column=while_tok.column,
+            file=for_tok.file,
+            line=for_tok.line,
+            column=for_tok.column,
         )
 
-    def _parse_expr(self) -> Expr:
+    def _parse_expr(self, allow_struct_lit: Optional[bool] = None) -> Expr:
+        prev = self.allow_struct_lit
+        if allow_struct_lit is not None:
+            self.allow_struct_lit = allow_struct_lit
+        try:
+            return self._parse_or()
+        finally:
+            self.allow_struct_lit = prev
+
+    def _parse_or(self) -> Expr:
+        expr = self._parse_and()
+        while self._current().kind == "OR":
+            op_tok = self._advance()
+            right = self._parse_and()
+            expr = BinaryOp("or", expr, right, op_tok.file, op_tok.line, op_tok.column)
+        return expr
+
+    def _parse_and(self) -> Expr:
+        expr = self._parse_not()
+        while self._current().kind == "AND":
+            op_tok = self._advance()
+            right = self._parse_not()
+            expr = BinaryOp("and", expr, right, op_tok.file, op_tok.line, op_tok.column)
+        return expr
+
+    def _parse_not(self) -> Expr:
+        if self._current().kind == "NOT":
+            op_tok = self._advance()
+            operand = self._parse_not()
+            return UnaryOp("not", operand, op_tok.file, op_tok.line, op_tok.column)
         return self._parse_equality()
 
     def _parse_equality(self) -> Expr:
@@ -293,7 +452,6 @@ class Parser:
         tok = self._current()
         if tok.kind == "MINUS":
             self._advance()
-            # OQ-2: special-case unary '-' directly on 9223372036854775808 (INT64_MIN).
             if self._current().kind == "INT" and self._current().value == str(INT64_MIN_MAG):
                 self._advance()
                 return IntLit(-INT64_MIN_MAG, tok.file, tok.line, tok.column)
@@ -304,13 +462,36 @@ class Parser:
                 tok.file,
                 tok.line,
                 tok.column,
-                "unary '+' is not supported in v0.1",
+                "unary '+' is not supported",
                 "remove the leading '+'",
             )
-        return self._parse_primary()
+        return self._parse_postfix()
+
+    def _parse_postfix(self) -> Expr:
+        expr = self._parse_primary()
+        while True:
+            tok = self._current()
+            if tok.kind == "DOT":
+                self._advance()
+                field_tok = self._expect("IDENT", "expected field name after '.'", "write 'obj.field'")
+                expr = FieldAccess(expr, field_tok.value, field_tok.file, field_tok.line, field_tok.column)
+            elif tok.kind == "LBRACKET":
+                self._advance()
+                self.delim_depth += 1
+                try:
+                    self._skip_newlines()
+                    index = self._parse_expr(allow_struct_lit=True)
+                    self._skip_newlines()
+                    self._expect("RBRACKET", "expected ']' to close index expression", "add a matching ']'")
+                finally:
+                    self.delim_depth -= 1
+                expr = IndexAccess(expr, index, tok.file, tok.line, tok.column)
+            else:
+                break
+        return expr
 
     def _parse_primary(self) -> Expr:
-        if self.paren_depth > 0:
+        if self.delim_depth > 0:
             self._skip_newlines()
         tok = self._current()
         if tok.kind == "INT":
@@ -334,21 +515,27 @@ class Parser:
         if tok.kind == "STRING":
             self._advance()
             return StringLit(tok.value, tok.file, tok.line, tok.column)
+        if tok.kind == "FSTR_BEGIN":
+            return self._parse_interp_string()
+        if tok.kind == "LBRACKET":
+            return self._parse_list_lit()
         if tok.kind == "IDENT":
             self._advance()
             if self._current().kind == "LPAREN":
                 return self._parse_call(tok)
+            if self.allow_struct_lit and self._current().kind == "LBRACE":
+                return self._parse_struct_lit(tok)
             return VarRef(tok.value, tok.file, tok.line, tok.column)
         if tok.kind == "LPAREN":
             self._advance()
-            self.paren_depth += 1
+            self.delim_depth += 1
             try:
                 self._skip_newlines()
-                expr = self._parse_expr()
+                expr = self._parse_expr(allow_struct_lit=True)
                 self._skip_newlines()
                 self._expect("RPAREN", "expected ')' to close grouped expression", "add a matching ')'")
             finally:
-                self.paren_depth -= 1
+                self.delim_depth -= 1
             return expr
         raise JanusError(
             tok.file,
@@ -358,21 +545,95 @@ class Parser:
             "provide a literal, variable name, function call, or parenthesized expression",
         )
 
+    def _parse_interp_string(self) -> InterpString:
+        begin = self._advance()  # FSTR_BEGIN
+        parts: List[Union[str, Expr]] = []
+        while self._current().kind != "FSTR_END":
+            tok = self._current()
+            if tok.kind == "FSTR_TEXT":
+                parts.append(tok.value)
+                self._advance()
+            elif tok.kind == "FSTR_EXPR_START":
+                self._advance()
+                expr = self._parse_expr(allow_struct_lit=True)
+                self._expect("FSTR_EXPR_END", "expected '}' to close interpolated expression", "close '{...}' with '}'")
+                parts.append(expr)
+            else:
+                raise JanusError(
+                    tok.file,
+                    tok.line,
+                    tok.column,
+                    "malformed interpolated string",
+                    "check '{expr}' syntax inside the string",
+                )
+        self._advance()  # consume FSTR_END
+        return InterpString(parts=parts, file=begin.file, line=begin.line, column=begin.column)
+
+    def _parse_list_lit(self) -> ListLit:
+        lbracket = self._advance()
+        elements: List[Expr] = []
+        self.delim_depth += 1
+        try:
+            self._skip_newlines()
+            if self._current().kind != "RBRACKET":
+                while True:
+                    elements.append(self._parse_expr(allow_struct_lit=True))
+                    self._skip_newlines()
+                    if self._current().kind == "COMMA":
+                        self._advance()
+                        self._skip_newlines()
+                        if self._current().kind == "RBRACKET":
+                            break
+                        continue
+                    break
+            self._expect("RBRACKET", "expected ']' to close list literal", "add a matching ']'")
+        finally:
+            self.delim_depth -= 1
+        return ListLit(elements=elements, file=lbracket.file, line=lbracket.line, column=lbracket.column)
+
+    def _parse_struct_lit(self, name_tok: Token) -> StructLit:
+        self._expect("LBRACE", f"expected '{{' to start '{name_tok.value}' struct literal")
+        fields: List[Tuple[str, Expr]] = []
+        self.delim_depth += 1
+        try:
+            self._skip_newlines()
+            if self._current().kind != "RBRACE":
+                while True:
+                    fname_tok = self._expect("IDENT", "expected field name in struct literal", "write 'field: value'")
+                    self._expect("COLON", "expected ':' after field name in struct literal", "write 'field: value'")
+                    fval = self._parse_expr(allow_struct_lit=True)
+                    fields.append((fname_tok.value, fval))
+                    self._skip_newlines()
+                    if self._current().kind == "COMMA":
+                        self._advance()
+                        self._skip_newlines()
+                        if self._current().kind == "RBRACE":
+                            break
+                        continue
+                    break
+            self._expect("RBRACE", "expected '}' to close struct literal", "add a matching '}'")
+        finally:
+            self.delim_depth -= 1
+        return StructLit(name=name_tok.value, fields=fields, file=name_tok.file, line=name_tok.line, column=name_tok.column)
+
     def _parse_call(self, name_tok: Token) -> Call:
         self._expect("LPAREN", "expected '(' to start function call")
         args: List[Expr] = []
-        self.paren_depth += 1
+        self.delim_depth += 1
         try:
             self._skip_newlines()
             if self._current().kind != "RPAREN":
-                args.append(self._parse_expr())
-                self._skip_newlines()
-                while self._current().kind == "COMMA":
-                    self._advance()
+                while True:
+                    args.append(self._parse_expr(allow_struct_lit=True))
                     self._skip_newlines()
-                    args.append(self._parse_expr())
-                    self._skip_newlines()
+                    if self._current().kind == "COMMA":
+                        self._advance()
+                        self._skip_newlines()
+                        if self._current().kind == "RPAREN":
+                            break
+                        continue
+                    break
             self._expect("RPAREN", "expected ')' after call arguments", "add a matching ')'")
         finally:
-            self.paren_depth -= 1
+            self.delim_depth -= 1
         return Call(name=name_tok.value, args=args, file=name_tok.file, line=name_tok.line, column=name_tok.column)

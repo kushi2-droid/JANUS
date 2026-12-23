@@ -45,9 +45,12 @@ fn main() {
             _check("fn main() {\n if 1 {\n print(1)\n }\n}\n")
         self.assertIn("must have type 'bool'", ctx2.exception.message)
 
+        # v0.2: Strings are first-class ARC-managed values.
+        _check('fn main() {\n let s = "hi"\n print(s)\n}\n')
+
         with self.assertRaises(JanusError) as ctx3:
-            _check('fn main() {\n let s = "hi"\n}\n')
-        self.assertIn("string literals cannot be stored", ctx3.exception.message)
+            _check("fn main() {\n let xs = []\n}\n")
+        self.assertIn("requires a type annotation", ctx3.exception.message)
 
         with self.assertRaises(JanusError) as ctx4:
             _check("fn main() {\n let x = 1\n if true {\n let x = 2\n }\n}\n")

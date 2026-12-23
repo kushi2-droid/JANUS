@@ -16,7 +16,13 @@ from compiler.parser import Parser
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_DIR = REPO_ROOT / "runtime"
-RUNTIME_C = RUNTIME_DIR / "jn_runtime.c"
+RUNTIME_SOURCES = [
+    RUNTIME_DIR / "jn_runtime.c",
+    RUNTIME_DIR / "jn_arc.c",
+    RUNTIME_DIR / "jn_string.c",
+    RUNTIME_DIR / "jn_list.c",
+    RUNTIME_DIR / "jn_term.c",
+]
 
 
 def find_c_compiler() -> str:
@@ -65,8 +71,18 @@ def _default_output_path(source_path: Path) -> Path:
     return source_path.with_suffix(suffix)
 
 
-def _compile_c_to_exe(c_code: str, output_exe: Path) -> None:
+def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) -> None:
     cc = find_c_compiler()
+    if check_leaks:
+        c_code = c_code.replace(
+            "    jn_main();\n    return 0;",
+            "    jn_arc_reset_counters();\n"
+            "    jn_main();\n"
+            "    if (jn_arc_live_allocs() != 0) {\n"
+            '        jn_runtime_trap("memory leak detected at program exit");\n'
+            "    }\n"
+            "    return 0;",
+        )
     with tempfile.TemporaryDirectory() as tmp:
         c_file = Path(tmp) / "janus_out.c"
         c_file.write_text(c_code, encoding="utf-8")
@@ -78,7 +94,7 @@ def _compile_c_to_exe(c_code: str, output_exe: Path) -> None:
             "-Werror",
             f"-I{RUNTIME_DIR}",
             str(c_file),
-            str(RUNTIME_C),
+            *[str(s) for s in RUNTIME_SOURCES],
             "-o",
             str(output_exe),
         ]
