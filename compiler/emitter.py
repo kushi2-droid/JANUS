@@ -236,6 +236,19 @@ class CEmitter:
         if self._needs_cleanup(typ):
             self.scope_stack[-1].append((c_name, typ))
 
+    def _push_temp_scope(self) -> None:
+        self.scope_stack.append([])
+
+    def _track_temp(self, c_name: str, typ: TypeVal) -> None:
+        if self._needs_cleanup(typ):
+            self.scope_stack[-1].append((c_name, typ))
+
+    def _pop_temp_scope(self, indent: int, release: bool = True) -> None:
+        frame = self.scope_stack.pop()
+        if release:
+            for c_name, typ in reversed(frame):
+                self._emit_release_var(c_name, typ, indent)
+
     def _ensure_type_registered(self, typ: TypeVal) -> None:
         if isinstance(typ, ListTypeVal):
             self._ensure_type_registered(typ.elem)
@@ -689,6 +702,8 @@ class CEmitter:
             obj_t = self.check.expr_types[id(target.target)]
             obj_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(obj_t)} {obj_tmp} = {obj_code};")
+            self._push_temp_scope()
+            self._track_temp(obj_tmp, obj_t)
             val_code = self._emit_expr(stmt.value, indent)
             val_code = self._coerce_value(val_code, val_t, target_t, indent)
             field_slot = f"{obj_tmp}->jn_{target.field}"
@@ -701,11 +716,14 @@ class CEmitter:
                 self._emit_release_var(old_tmp, target_t, indent)
             else:
                 self._emit_line(indent, f"{field_slot} = {val_code};")
-            self._emit_release_var(obj_tmp, obj_t, indent)
+            self._pop_temp_scope(indent, release=True)
         elif isinstance(target, IndexAccess):
             list_code = self._emit_expr(target.target, indent)
+            list_t = self.check.expr_types[id(target.target)]
             list_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnList *{list_tmp} = {list_code};")
+            self._push_temp_scope()
+            self._track_temp(list_tmp, list_t)
             idx_code = self._emit_expr(target.index, indent)
             idx_tmp = self._fresh_tmp()
             self._emit_line(indent, f"int64_t {idx_tmp} = {idx_code};")
@@ -715,7 +733,7 @@ class CEmitter:
             self._emit_line(indent, f"{self._c_type(target_t)} {val_tmp} = {val_code};")
             self._emit_line(indent, f"jn_list_set({list_tmp}, {idx_tmp}, &{val_tmp});")
             self._emit_release_var(val_tmp, target_t, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){list_tmp});")
+            self._pop_temp_scope(indent, release=True)
 
     def _emit_if_chain(self, branches: List[Tuple[Expr, Block]], else_block: Optional[Block], indent: int) -> None:
         cond, block = branches[0]
@@ -794,6 +812,8 @@ class CEmitter:
         if isinstance(expr, InterpString):
             acc = self._fresh_tmp()
             self._emit_line(indent, f'JnString *{acc} = jn_string_from_bytes("", 0U);')
+            self._push_temp_scope()
+            self._track_temp(acc, STRING)
             for part in expr.parts:
                 if isinstance(part, str):
                     p_tmp = self._fresh_tmp()
@@ -805,6 +825,8 @@ class CEmitter:
                 self._emit_line(indent, f"jn_arc_release((JnHeader *){acc});")
                 self._emit_line(indent, f"jn_arc_release((JnHeader *){p_tmp});")
                 acc = next_tmp
+                self.scope_stack[-1][-1] = (acc, STRING)
+            self._pop_temp_scope(indent, release=False)
             return acc
         if isinstance(expr, VarRef):
             c_name = self._user_name(expr.name)
@@ -854,15 +876,18 @@ class CEmitter:
             return res_tmp
         if isinstance(expr, IndexAccess):
             list_code = self._emit_expr(expr.target, indent)
+            list_t = self.check.expr_types[id(expr.target)]
             list_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnList *{list_tmp} = {list_code};")
+            self._push_temp_scope()
+            self._track_temp(list_tmp, list_t)
             idx_code = self._emit_expr(expr.index, indent)
             idx_tmp = self._fresh_tmp()
             self._emit_line(indent, f"int64_t {idx_tmp} = {idx_code};")
             res_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(expr_t)} {res_tmp};")
             self._emit_line(indent, f"jn_list_get({list_tmp}, {idx_tmp}, &{res_tmp});")
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){list_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return res_tmp
         if isinstance(expr, ListLit):
             assert isinstance(expr_t, ListTypeVal)
@@ -870,6 +895,8 @@ class CEmitter:
             list_tmp = self._fresh_tmp()
             ret_cb, rel_cb = self._elem_callbacks(elem_t)
             self._emit_line(indent, f"JnList *{list_tmp} = jn_list_new(sizeof({self._c_type(elem_t)}), {ret_cb}, {rel_cb});")
+            self._push_temp_scope()
+            self._track_temp(list_tmp, expr_t)
             for el in expr.elements:
                 el_t = self.check.expr_types[id(el)]
                 el_code = self._emit_expr(el, indent)
@@ -878,17 +905,21 @@ class CEmitter:
                 self._emit_line(indent, f"{self._c_type(elem_t)} {el_tmp} = {el_code};")
                 self._emit_line(indent, f"jn_list_push({list_tmp}, &{el_tmp});")
                 self._emit_release_var(el_tmp, elem_t, indent)
+            self._pop_temp_scope(indent, release=False)
             return list_tmp
         if isinstance(expr, StructLit):
             info = self.check.structs[expr.name]
             obj_tmp = self._fresh_tmp()
             self._emit_line(indent, f"struct jn_{expr.name} *{obj_tmp} = (struct jn_{expr.name} *)jn_arc_alloc(sizeof(struct jn_{expr.name}), jn_{expr.name}_drop);")
+            self._push_temp_scope()
+            self._track_temp(obj_tmp, expr_t)
             for fname, fval in expr.fields:
                 finfo = info.field_map[fname]
                 fval_t = self.check.expr_types[id(fval)]
                 val_code = self._emit_expr(fval, indent)
                 val_code = self._coerce_value(val_code, fval_t, finfo.typ, indent)
                 self._emit_line(indent, f"{obj_tmp}->jn_{fname} = {val_code};")
+            self._pop_temp_scope(indent, release=False)
             return obj_tmp
         if isinstance(expr, MatchExpr):
             return self._emit_match(expr, indent, as_stmt=False)
@@ -1145,9 +1176,12 @@ class CEmitter:
         left_tmp = self._fresh_tmp()
         self._emit_line(indent, f"{self._c_type(left_t)} {left_tmp} = {left_code};")
 
+        self._push_temp_scope()
+        self._track_temp(left_tmp, left_t)
         right_code = self._emit_expr(expr.right, indent)
         right_tmp = self._fresh_tmp()
         self._emit_line(indent, f"{self._c_type(right_t)} {right_tmp} = {right_code};")
+        self._pop_temp_scope(indent, release=False)
 
         res_tmp = self._fresh_tmp()
         if left_t == STRING and right_t == STRING:
@@ -1181,17 +1215,22 @@ class CEmitter:
             tmp = self._fresh_tmp()
             self._emit_line(indent, f"struct jn_{ename} *{tmp} = (struct jn_{ename} *)jn_arc_alloc(sizeof(struct jn_{ename}), jn_{ename}_drop);")
             self._emit_line(indent, f"{tmp}->tag = {vinfo.tag};")
+            self._push_temp_scope()
+            self._track_temp(tmp, ret_t)
             for i, (arg, expected_t) in enumerate(zip(mc.args, vinfo.fields)):
                 got_t = self.check.expr_types[id(arg)]
                 code = self._emit_expr(arg, indent)
                 code = self._coerce_value(code, got_t, expected_t, indent)
                 self._emit_line(indent, f"{tmp}->data.v_{vname}.f{i} = {code};")
+            self._pop_temp_scope(indent, release=False)
             return tmp
 
         recv_t = self.check.expr_types[id(mc.target)]
         recv_code = self._emit_expr(mc.target, indent)
         recv_tmp = self._fresh_tmp()
         self._emit_line(indent, f"{self._c_type(recv_t)} {recv_tmp} = {recv_code};")
+        self._push_temp_scope()
+        self._track_temp(recv_tmp, recv_t)
 
         if kind == "interface":
             iface = self.check.interfaces[target_name]
@@ -1204,6 +1243,7 @@ class CEmitter:
                 code = self._coerce_value(code, got_t, exp_t, indent)
                 t = self._fresh_tmp()
                 self._emit_line(indent, f"{self._c_type(exp_t)} {t} = {code};")
+                self._track_temp(t, exp_t)
                 arg_tmps.append((t, exp_t))
             call_args = ", ".join([f"{recv_tmp}.obj"] + [t for t, _ in arg_tmps])
             res = ""
@@ -1212,9 +1252,7 @@ class CEmitter:
             else:
                 res = self._fresh_tmp()
                 self._emit_line(indent, f"{self._c_type(ret_t)} {res} = {recv_tmp}.vt->jn_{mc.name}({call_args});")
-            for t, et in reversed(arg_tmps):
-                self._emit_release_var(t, et, indent)
-            self._emit_release_var(recv_tmp, recv_t, indent)
+            self._pop_temp_scope(indent, release=True)
             return res
 
         # Regular impl method.
@@ -1226,6 +1264,7 @@ class CEmitter:
             code = self._coerce_value(code, got_t, exp_t, indent)
             t = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(exp_t)} {t} = {code};")
+            self._track_temp(t, exp_t)
             arg_tmps.append((t, exp_t))
         call_args = ", ".join([recv_tmp] + [t for t, _ in arg_tmps])
         res = ""
@@ -1234,9 +1273,7 @@ class CEmitter:
         else:
             res = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(ret_t)} {res} = {target_name}({call_args});")
-        for t, et in reversed(arg_tmps):
-            self._emit_release_var(t, et, indent)
-        self._emit_release_var(recv_tmp, recv_t, indent)
+        self._pop_temp_scope(indent, release=True)
         return res
 
     def _emit_call(self, expr: Call, indent: int) -> str:
@@ -1286,11 +1323,13 @@ class CEmitter:
         if name == "char_at":
             t0 = self._fresh_tmp()
             self._emit_line(indent, f"JnString *{t0} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(t0, STRING)
             t1 = self._fresh_tmp()
             self._emit_line(indent, f"int64_t {t1} = {self._emit_expr(args[1], indent)};")
             res = self._fresh_tmp()
             self._emit_line(indent, f"uint32_t {res} = jn_char_at({t0}, {t1});")
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){t0});")
+            self._pop_temp_scope(indent, release=True)
             return res
         if name == "is_digit":
             res = self._fresh_tmp()
@@ -1318,13 +1357,15 @@ class CEmitter:
             assert isinstance(lst_t_val, ListTypeVal)
             lst_t = self._fresh_tmp()
             self._emit_line(indent, f"JnList *{lst_t} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(lst_t, lst_t_val)
             val_t = self.check.expr_types[id(args[1])]
             val_code = self._coerce_value(self._emit_expr(args[1], indent), val_t, lst_t_val.elem, indent)
             v_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(lst_t_val.elem)} {v_tmp} = {val_code};")
             self._emit_line(indent, f"jn_list_push({lst_t}, &{v_tmp});")
             self._emit_release_var(v_tmp, lst_t_val.elem, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){lst_t});")
+            self._pop_temp_scope(indent, release=True)
             return ""
         if name == "pop":
             lst_t = self._fresh_tmp()
@@ -1420,15 +1461,17 @@ class CEmitter:
             assert isinstance(mt, MapTypeVal)
             m_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnMap *{m_tmp} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(m_tmp, mt)
             k_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(mt.key)} {k_tmp} = {self._emit_expr(args[1], indent)};")
+            self._track_temp(k_tmp, mt.key)
             v_code = self._coerce_value(self._emit_expr(args[2], indent), self.check.expr_types[id(args[2])], mt.val, indent)
             v_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(mt.val)} {v_tmp} = {v_code};")
             self._emit_line(indent, f"jn_map_set({m_tmp}, &{k_tmp}, &{v_tmp});")
             self._emit_release_var(v_tmp, mt.val, indent)
-            self._emit_release_var(k_tmp, mt.key, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){m_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return ""
         if name == "map_get":
             mt = self.check.expr_types[id(args[0])]
@@ -1436,35 +1479,41 @@ class CEmitter:
             w = self._ensure_opt(expr_t)
             m_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnMap *{m_tmp} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(m_tmp, mt)
             k_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(mt.key)} {k_tmp} = {self._emit_expr(args[1], indent)};")
+            self._track_temp(k_tmp, mt.key)
             res = self._fresh_tmp()
             self._emit_line(indent, f"{w} {res}; {res}.has_value = jn_map_get({m_tmp}, &{k_tmp}, &{res}.value);")
-            self._emit_release_var(k_tmp, mt.key, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){m_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return res
         if name in ("map_has", "set_has"):
             col_t = self.check.expr_types[id(args[0])]
             kt = col_t.key if isinstance(col_t, MapTypeVal) else col_t.elem  # type: ignore[union-attr]
             m_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnMap *{m_tmp} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(m_tmp, col_t)
             k_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(kt)} {k_tmp} = {self._emit_expr(args[1], indent)};")
+            self._track_temp(k_tmp, kt)
             res = self._fresh_tmp()
             self._emit_line(indent, f"bool {res} = jn_map_has({m_tmp}, &{k_tmp});")
-            self._emit_release_var(k_tmp, kt, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){m_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return res
         if name in ("map_remove", "set_remove"):
             col_t = self.check.expr_types[id(args[0])]
             kt = col_t.key if isinstance(col_t, MapTypeVal) else col_t.elem  # type: ignore[union-attr]
             m_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnMap *{m_tmp} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(m_tmp, col_t)
             k_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(kt)} {k_tmp} = {self._emit_expr(args[1], indent)};")
+            self._track_temp(k_tmp, kt)
             self._emit_line(indent, f"jn_map_remove({m_tmp}, &{k_tmp});")
-            self._emit_release_var(k_tmp, kt, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){m_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return ""
         if name in ("map_keys", "set_items"):
             m_tmp = self._fresh_tmp()
@@ -1478,11 +1527,13 @@ class CEmitter:
             assert isinstance(st, SetTypeVal)
             s_tmp = self._fresh_tmp()
             self._emit_line(indent, f"JnMap *{s_tmp} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(s_tmp, st)
             e_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(st.elem)} {e_tmp} = {self._emit_expr(args[1], indent)};")
+            self._track_temp(e_tmp, st.elem)
             self._emit_line(indent, f"jn_map_set({s_tmp}, &{e_tmp}, NULL);")
-            self._emit_release_var(e_tmp, st.elem, indent)
-            self._emit_line(indent, f"jn_arc_release((JnHeader *){s_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return ""
         if name == "term_init":
             self._emit_line(indent, "jn_term_init();")
@@ -1515,12 +1566,13 @@ class CEmitter:
         if name not in self.check.functions:
             c_var = self._user_name(name)
             w_tmp = self._fresh_tmp()
-            # Retrieve closure type from expr_types/expected via lookup of enclosing call.
+            self._push_temp_scope()
             arg_tmps: List[Tuple[str, TypeVal]] = []
             for arg in args:
                 got_t = self.check.expr_types[id(arg)]
                 t = self._fresh_tmp()
                 self._emit_line(indent, f"{self._c_type(got_t)} {t} = {self._emit_expr(arg, indent)};")
+                self._track_temp(t, got_t)
                 arg_tmps.append((t, got_t))
             ctype = ClosureTypeVal(tuple(gt for _, gt in arg_tmps), expr_t)
             wname = self._ensure_fn_type(ctype)
@@ -1533,13 +1585,13 @@ class CEmitter:
             else:
                 res_tmp = self._fresh_tmp()
                 self._emit_line(indent, f"{self._c_type(expr_t)} {res_tmp} = {w_tmp}.call({call_args});")
-            for t, gt in reversed(arg_tmps):
-                self._emit_release_var(t, gt, indent)
             self._emit_line(indent, f"{wname}_release(&{w_tmp});")
+            self._pop_temp_scope(indent, release=True)
             return res_tmp
 
         # Regular free function call.
         sig = self.check.functions[name]
+        self._push_temp_scope()
         arg_tmps = []
         for (_, expected_t), arg in zip(sig.params, args):
             got_t = self.check.expr_types[id(arg)]
@@ -1547,6 +1599,7 @@ class CEmitter:
             code = self._coerce_value(code, got_t, expected_t, indent)
             tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(expected_t)} {tmp} = {code};")
+            self._track_temp(tmp, expected_t)
             arg_tmps.append((tmp, expected_t))
         arg_list_c = ", ".join(t for t, _ in arg_tmps)
         res_tmp = ""
@@ -1555,6 +1608,5 @@ class CEmitter:
         else:
             res_tmp = self._fresh_tmp()
             self._emit_line(indent, f"{self._c_type(sig.return_type)} {res_tmp} = jn_{name}({arg_list_c});")
-        for tmp, et in reversed(arg_tmps):
-            self._emit_release_var(tmp, et, indent)
+        self._pop_temp_scope(indent, release=True)
         return res_tmp
