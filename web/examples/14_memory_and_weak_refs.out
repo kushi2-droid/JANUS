@@ -1,0 +1,4 @@
+parent alive: true
+parent name: root
+parent alive: false
+parent name: gone
