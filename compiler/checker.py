@@ -260,6 +260,7 @@ class CheckResult:
     iface_impls: Dict[Tuple[str, str], Dict[str, FnSig]]  # (iface, type) -> method_name -> FnSig
     functions: Dict[str, FnSig]
     closures: Dict[int, ClosureInfo] = field(default_factory=dict)  # id(ClosureExpr) -> ClosureInfo
+    closure_call_types: Dict[int, ClosureTypeVal] = field(default_factory=dict)  # id(Call) -> declared ClosureTypeVal
     method_targets: Dict[int, Tuple[str, str]] = field(default_factory=dict)  # id(MethodCall) -> (kind, name)
     # kind: "enum", "method", "interface", "builtin"
     enum_ctors: Dict[int, Tuple[str, str]] = field(default_factory=dict)  # id(MethodCall/FieldAccess) -> (enum, variant)
@@ -318,6 +319,7 @@ class TypeChecker:
         self.stmt_var_types: Dict[int, TypeVal] = {}
         self.for_iter_types: Dict[int, TypeVal] = {}
         self.closures: Dict[int, ClosureInfo] = {}
+        self.closure_call_types: Dict[int, ClosureTypeVal] = {}
         self.method_targets: Dict[int, Tuple[str, str]] = {}
         self.enum_ctors: Dict[int, Tuple[str, str]] = {}
 
@@ -381,6 +383,7 @@ class TypeChecker:
             iface_impls=self.iface_impls,
             functions=self.functions,
             closures=self.closures,
+            closure_call_types=self.closure_call_types,
             method_targets=self.method_targets,
             enum_ctors=self.enum_ctors,
             program_methods=self.program_methods,
@@ -1381,6 +1384,7 @@ class TypeChecker:
                 got = self._check_expr_with_expected(arg, expected)
                 if not self._is_assignable(expected, got):
                     raise JanusError(arg.file, arg.line, arg.column, f"closure argument expects '{expected}', found '{got}'")
+            self.closure_call_types[id(call)] = sym.typ
             return sym.typ.return_type
 
         if name in self.functions:

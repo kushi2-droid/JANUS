@@ -146,6 +146,33 @@ fn main() {
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines(), ["6", "10", "14"])
 
+    def test_bug5_closure_argument_coercion(self) -> None:
+        src = """
+interface Label {
+    fn text(self) -> String
+}
+
+struct Tag {
+    name: String
+}
+
+impl Label for Tag {
+    fn text(self) -> String {
+        return self.name
+    }
+}
+
+fn main() {
+    let f = |x: i64?| is_some(x)
+    print(f(5))
+    let g = |l: Label| l.text()
+    print(g(Tag { name: "coerced" }))
+}
+"""
+        res = _run_jn(src, check_leaks=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.splitlines(), ["true", "coerced"])
+
 
 if __name__ == "__main__":
     unittest.main()

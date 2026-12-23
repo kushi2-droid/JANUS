@@ -1566,16 +1566,18 @@ class CEmitter:
         if name not in self.check.functions:
             c_var = self._user_name(name)
             w_tmp = self._fresh_tmp()
+            ctype = self.check.closure_call_types[id(expr)]
+            wname = self._ensure_fn_type(ctype)
             self._push_temp_scope()
             arg_tmps: List[Tuple[str, TypeVal]] = []
-            for arg in args:
+            for expected_t, arg in zip(ctype.params, args):
                 got_t = self.check.expr_types[id(arg)]
+                code = self._emit_expr(arg, indent)
+                code = self._coerce_value(code, got_t, expected_t, indent)
                 t = self._fresh_tmp()
-                self._emit_line(indent, f"{self._c_type(got_t)} {t} = {self._emit_expr(arg, indent)};")
-                self._track_temp(t, got_t)
-                arg_tmps.append((t, got_t))
-            ctype = ClosureTypeVal(tuple(gt for _, gt in arg_tmps), expr_t)
-            wname = self._ensure_fn_type(ctype)
+                self._emit_line(indent, f"{self._c_type(expected_t)} {t} = {code};")
+                self._track_temp(t, expected_t)
+                arg_tmps.append((t, expected_t))
             self._emit_line(indent, f"{wname} {w_tmp} = {c_var};")
             self._emit_line(indent, f"{wname}_retain(&{w_tmp});")
             call_args = ", ".join([f"{w_tmp}.env"] + [t for t, _ in arg_tmps])
