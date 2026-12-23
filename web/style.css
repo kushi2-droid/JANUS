@@ -279,7 +279,7 @@ kbd {
 
 .editor-wrap {
   flex: 1;
-  min-height: 260px;
+  min-height: 0;
   display: flex;
   position: relative;
   overflow: hidden;
@@ -568,12 +568,25 @@ kbd {
 
 @media (max-width: 860px) {
   .workspace {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1.1fr 0.9fr;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
   }
   .editor-pane {
+    flex: none;
     border-right: none;
     border-bottom: 1px solid var(--border);
+  }
+  .editor-wrap {
+    flex: none;
+    height: 300px;
+  }
+  .stdin-bar {
+    height: 84px;
+  }
+  .output-pane {
+    flex: none;
+    min-height: 220px;
   }
   .guide-view.active {
     flex-direction: column;

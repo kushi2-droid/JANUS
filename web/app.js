@@ -90,27 +90,59 @@ function populateExamples() {
   if (first) loadCode(first.code, first.stdin);
 }
 
+function formatError(err) {
+  if (err === null || err === undefined) return String(err);
+  if (typeof err === "string") return err;
+  const parts = [];
+  if (err.name) parts.push(err.name);
+  if (err.errno !== undefined) parts.push(`errno=${err.errno}`);
+  if (err.message) parts.push(err.message);
+  const header = parts.join(": ");
+  if (err.stack) return header ? `${header}\n${err.stack}` : String(err.stack);
+  if (header) return header;
+  try {
+    return JSON.stringify(err, Object.getOwnPropertyNames(err), 2);
+  } catch {
+    return String(err);
+  }
+}
+
 async function initPyodide() {
+  let stage = "loadPyodide";
   try {
     setStatus("loading", "Loading compiler…");
     pyodide = await loadPyodide({
       indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/"
     });
-    pyodide.FS.mkdirTree("compiler");
-    await Promise.all(
+
+    stage = "mkdirTree";
+    const FS_ROOT = "/janus";
+    pyodide.FS.mkdirTree(`${FS_ROOT}/compiler`);
+
+    stage = "fetch";
+    const loaded = await Promise.all(
       COMPILER_FILES.map(async (path) => {
         const res = await fetch("./" + path, { cache: "no-store" });
         if (!res.ok) throw new Error(`Failed to load ${path} (${res.status})`);
-        const text = await res.text();
-        pyodide.FS.writeFile(path, text);
+        return { path, text: await res.text() };
       })
     );
+
+    stage = "writeFile";
+    const encoder = new TextEncoder();
+    for (const item of loaded) {
+      pyodide.FS.writeFile(`${FS_ROOT}/${item.path}`, encoder.encode(item.text));
+    }
+
+    stage = "import";
     await pyodide.runPythonAsync(`
-import sys
-if "." not in sys.path:
-    sys.path.insert(0, ".")
+import importlib, sys
+if "/janus" not in sys.path:
+    sys.path.insert(0, "/janus")
+importlib.invalidate_caches()
 from runner import run_janus, compile_only
 `);
+
     setStatus("ready", "Compiler ready");
     btnRun.disabled = false;
     btnC11.disabled = false;
@@ -118,7 +150,7 @@ from runner import run_janus, compile_only
   } catch (err) {
     setStatus("error", "Load failed");
     stdoutView.classList.add("is-error");
-    stdoutView.textContent = "Failed to initialize Pyodide compiler:\n" + String(err);
+    stdoutView.textContent = `Failed to initialize Pyodide compiler (stage: ${stage}):\n` + formatError(err);
   }
 }
 
@@ -170,7 +202,7 @@ async function executeJanus(onlyCompile = false) {
     }
   } catch (err) {
     stdoutView.classList.add("is-error");
-    stdoutView.textContent = "Unexpected browser error:\n" + String(err);
+    stdoutView.textContent = "Unexpected browser error:\n" + formatError(err);
     switchOutTab("stdout");
   } finally {
     btnRun.disabled = false;
