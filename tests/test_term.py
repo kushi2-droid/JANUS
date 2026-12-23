@@ -72,6 +72,13 @@ int main(void) {
         self.assertEqual(res2.returncode, 1)
         self.assertIn("negative", res2.stderr)
 
+    def test_posix_feature_test_macro_before_includes(self) -> None:
+        term_c = (RUNTIME_DIR / "jn_term.c").read_text(encoding="utf-8")
+        first_include = term_c.find("#include")
+        macro_pos = term_c.find("#define _POSIX_C_SOURCE 200809L")
+        self.assertNotEqual(macro_pos, -1, "missing '#define _POSIX_C_SOURCE 200809L' in jn_term.c")
+        self.assertLess(macro_pos, first_include, "_POSIX_C_SOURCE must be defined before any #include")
+
 
 if __name__ == "__main__":
     unittest.main()
