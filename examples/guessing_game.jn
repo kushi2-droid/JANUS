@@ -1,0 +1,13 @@
+fn main() {
+    let mut guess = 0
+    let secret = random(1, 100)
+    while guess != secret {
+        guess = read_int()
+        if guess < secret {
+            print("Too low")
+        } else if guess > secret {
+            print("Too high")
+        }
+    }
+    print("Correct!")
+}

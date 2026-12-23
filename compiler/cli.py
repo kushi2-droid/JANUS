@@ -1,10 +1,44 @@
-"""Command-line entry point for the JANUS v0.1 compiler."""
+"""Command-line entry point and build/run driver for the JANUS v0.1 compiler."""
 
+import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
+import tempfile
 from typing import List, Optional
 
+from compiler.checker import TypeChecker
 from compiler.diagnostics import JanusError, format_cli_error
+from compiler.emitter import CEmitter
+from compiler.lexer import Lexer
+from compiler.parser import Parser
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+RUNTIME_DIR = REPO_ROOT / "runtime"
+RUNTIME_C = RUNTIME_DIR / "jn_runtime.c"
+
+
+def find_c_compiler() -> str:
+    """Return 'gcc' if available, otherwise 'clang' (OQ-9)."""
+    for candidate in ("gcc", "clang"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    raise RuntimeError(
+        format_cli_error(
+            "no C11 compiler found (checked 'gcc' and 'clang')",
+            "install GCC or Clang and ensure it is on PATH",
+        )
+    )
+
+
+def compile_to_c(source: str, file_label: str) -> str:
+    """Run lexer -> parser -> type checker -> C11 emitter."""
+    tokens = Lexer(source, file_label).tokenize()
+    program = Parser(tokens).parse()
+    checked = TypeChecker().check(program)
+    return CEmitter(checked).emit(program)
 
 
 def _validate_source_path(raw_path: str) -> Path:
@@ -26,9 +60,41 @@ def _validate_source_path(raw_path: str) -> Path:
     return path
 
 
+def _default_output_path(source_path: Path) -> Path:
+    suffix = ".exe" if os.name == "nt" else ""
+    return source_path.with_suffix(suffix)
+
+
+def _compile_c_to_exe(c_code: str, output_exe: Path) -> None:
+    cc = find_c_compiler()
+    with tempfile.TemporaryDirectory() as tmp:
+        c_file = Path(tmp) / "janus_out.c"
+        c_file.write_text(c_code, encoding="utf-8")
+        cmd = [
+            cc,
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            f"-I{RUNTIME_DIR}",
+            str(c_file),
+            str(RUNTIME_C),
+            "-o",
+            str(output_exe),
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(
+                format_cli_error(
+                    f"C11 compilation failed:\n{result.stderr.strip()}",
+                    "this is a compiler bug — please report the generated C error",
+                )
+            )
+
+
 def _print_usage(stream) -> None:
     stream.write(
-        "usage: python -m compiler.cli <command> <file.jn>\n"
+        "usage: python -m compiler.cli <command> <file.jn> [-o <output>]\n"
         "commands:\n"
         "  build <file.jn> [-o <output>]   compile to a native executable\n"
         "  run   <file.jn>                 compile and run immediately\n"
@@ -62,6 +128,29 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         return 1
 
+    output_override: Optional[Path] = None
+    if command == "build" and len(args) > 2:
+        if len(args) == 4 and args[2] == "-o":
+            output_override = Path(args[3])
+        else:
+            sys.stderr.write(
+                format_cli_error(
+                    "invalid arguments for 'build'",
+                    "use: build <file.jn> [-o <output>]",
+                )
+                + "\n"
+            )
+            return 1
+    elif command == "run" and len(args) > 2:
+        sys.stderr.write(
+            format_cli_error(
+                "unexpected extra arguments for 'run'",
+                "use: run <file.jn>",
+            )
+            + "\n"
+        )
+        return 1
+
     try:
         source_path = _validate_source_path(args[1])
     except ValueError as exc:
@@ -69,7 +158,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     try:
-        source_path.read_text(encoding="utf-8")
+        source = source_path.read_text(encoding="utf-8")
     except OSError as exc:
         sys.stderr.write(
             format_cli_error(f"could not read '{source_path}': {exc}") + "\n"
@@ -88,7 +177,27 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         return 1
 
-    return 0
+    try:
+        c_code = compile_to_c(source, str(source_path))
+    except JanusError as exc:
+        sys.stderr.write(exc.format() + "\n")
+        return 1
+
+    try:
+        if command == "build":
+            output_exe = output_override or _default_output_path(source_path)
+            _compile_c_to_exe(c_code, output_exe)
+            return 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe_name = "janus_run.exe" if os.name == "nt" else "janus_run"
+            exe_path = Path(tmp) / exe_name
+            _compile_c_to_exe(c_code, exe_path)
+            proc = subprocess.run([str(exe_path)])
+            return proc.returncode
+    except RuntimeError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 1
 
 
 if __name__ == "__main__":

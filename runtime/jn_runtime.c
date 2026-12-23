@@ -111,14 +111,17 @@ int64_t jn_i64_mod(int64_t a, int64_t b) {
 
 void jn_print_str(const char *value) {
     puts(value);
+    fflush(stdout);
 }
 
 void jn_print_i64(int64_t value) {
     printf("%" PRId64 "\n", value);
+    fflush(stdout);
 }
 
 void jn_print_bool(bool value) {
     puts(value ? "true" : "false");
+    fflush(stdout);
 }
 
 int64_t jn_read_int(void) {
