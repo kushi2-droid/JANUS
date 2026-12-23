@@ -190,6 +190,12 @@ fn main() {
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines(), ["ab", "42"])
 
+    def test_bug7_trigraph_question_mark_escaped(self) -> None:
+        src = 'fn main() {\n    print("what??!")\n    print("a??=b??/c")\n}\n'
+        res = _run_jn(src, check_leaks=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.splitlines(), ["what??!", "a??=b??/c"])
+
 
 if __name__ == "__main__":
     unittest.main()

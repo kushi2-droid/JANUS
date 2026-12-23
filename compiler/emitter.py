@@ -104,6 +104,8 @@ def _c_string_literal(value: str) -> str:
             out.append("\\t")
         elif ch == "\r":
             out.append("\\r")
+        elif ch == "?":
+            out.append("\\?")
         else:
             out.append(ch)
     out.append('"')
