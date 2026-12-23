@@ -40,7 +40,7 @@ JnString *jn_string_concat(const JnString *a, const JnString *b) {
     if (a == NULL || b == NULL) {
         jn_runtime_trap("internal error: null String in concatenation");
     }
-    if (a->len > SIZE_MAX - b->len - 1U) {
+    if (b->len == SIZE_MAX || a->len > SIZE_MAX - b->len - 1U) {
         jn_runtime_trap("string length overflow");
     }
     size_t total = a->len + b->len;

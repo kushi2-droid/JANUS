@@ -60,6 +60,8 @@ from compiler.lexer import Token
 INT64_MAX = (1 << 63) - 1
 INT64_MIN_MAG = 1 << 63
 MAX_EXPR_DEPTH = 64
+MAX_BLOCK_DEPTH = 64
+MAX_TYPE_DEPTH = 64
 
 
 class Parser:
@@ -70,6 +72,8 @@ class Parser:
         self.pos = 0
         self.delim_depth = 0
         self.expr_depth = 0
+        self.block_depth = 0
+        self.type_depth = 0
         self.allow_struct_lit = True
 
     def _current(self) -> Token:
@@ -191,56 +195,78 @@ class Parser:
         return args
 
     def _parse_type(self) -> TypeNode:
-        tok = self._current()
-        base: TypeNode
-        if tok.kind == "WEAK":
-            self._advance()
-            target = self._parse_type()
-            return WeakType(target=target, file=tok.file, line=tok.line, column=tok.column)
-        if tok.kind == "FN":
-            self._advance()
-            self._expect("LPAREN", "expected '(' in function type", "write 'fn(i64) -> bool'")
-            params: List[TypeNode] = []
-            if self._current().kind != "RPAREN":
-                while True:
-                    params.append(self._parse_type())
-                    if self._current().kind == "COMMA":
-                        self._advance()
-                        if self._current().kind == "RPAREN":
-                            break
-                        continue
-                    break
-            self._expect("RPAREN", "expected ')' in function type")
-            ret: Optional[TypeNode] = None
-            if self._current().kind == "ARROW":
+        self.type_depth += 1
+        try:
+            tok = self._current()
+            if self.type_depth > MAX_TYPE_DEPTH:
+                raise JanusError(
+                    tok.file,
+                    tok.line,
+                    tok.column,
+                    f"type nesting exceeds maximum depth ({MAX_TYPE_DEPTH})",
+                    "simplify the nested type or introduce a struct/enum alias",
+                )
+            base: TypeNode
+            if tok.kind == "WEAK":
                 self._advance()
-                ret = self._parse_type()
-            base = FnType(params=params, return_type=ret, file=tok.file, line=tok.line, column=tok.column)
-        elif tok.kind == "LBRACKET":
-            self._advance()
-            elem = self._parse_type()
-            self._expect("RBRACKET", "expected ']' to close list type", "write list types like '[i64]'")
-            base = ListType(elem=elem, file=tok.file, line=tok.line, column=tok.column)
-        elif tok.kind == "IDENT":
-            self._advance()
-            if self._current().kind == "LT":
-                targs = self._parse_type_args()
-                base = GenericType(name=tok.value, args=targs, file=tok.file, line=tok.line, column=tok.column)
+                target = self._parse_type()
+                return WeakType(target=target, file=tok.file, line=tok.line, column=tok.column)
+            if tok.kind == "FN":
+                self._advance()
+                self._expect("LPAREN", "expected '(' in function type", "write 'fn(i64) -> bool'")
+                params: List[TypeNode] = []
+                if self._current().kind != "RPAREN":
+                    while True:
+                        params.append(self._parse_type())
+                        if self._current().kind == "COMMA":
+                            self._advance()
+                            if self._current().kind == "RPAREN":
+                                break
+                            continue
+                        break
+                self._expect("RPAREN", "expected ')' in function type")
+                ret: Optional[TypeNode] = None
+                if self._current().kind == "ARROW":
+                    self._advance()
+                    ret = self._parse_type()
+                base = FnType(params=params, return_type=ret, file=tok.file, line=tok.line, column=tok.column)
+            elif tok.kind == "LBRACKET":
+                self._advance()
+                elem = self._parse_type()
+                self._expect("RBRACKET", "expected ']' to close list type", "write list types like '[i64]'")
+                base = ListType(elem=elem, file=tok.file, line=tok.line, column=tok.column)
+            elif tok.kind == "IDENT":
+                self._advance()
+                if self._current().kind == "LT":
+                    targs = self._parse_type_args()
+                    base = GenericType(name=tok.value, args=targs, file=tok.file, line=tok.line, column=tok.column)
+                else:
+                    base = SimpleType(name=tok.value, file=tok.file, line=tok.line, column=tok.column)
             else:
-                base = SimpleType(name=tok.value, file=tok.file, line=tok.line, column=tok.column)
-        else:
-            raise JanusError(
-                tok.file,
-                tok.line,
-                tok.column,
-                f"expected type name, found '{tok.value or tok.kind}'",
-                "use 'i64', 'f64', 'char', 'bool', 'String', '[T]', 'T?', 'Result<T, E>', 'Map<K, V>', 'Set<T>', or a user type",
-            )
+                raise JanusError(
+                    tok.file,
+                    tok.line,
+                    tok.column,
+                    f"expected type name, found '{tok.value or tok.kind}'",
+                    "use 'i64', 'f64', 'char', 'bool', 'String', '[T]', 'T?', 'Result<T, E>', 'Map<K, V>', 'Set<T>', or a user type",
+                )
 
-        while self._current().kind == "QUESTION":
-            q = self._advance()
-            base = OptionalType(inner=base, file=q.file, line=q.line, column=q.column)
-        return base
+            opt_depth = 0
+            while self._current().kind == "QUESTION":
+                opt_depth += 1
+                q = self._advance()
+                if self.type_depth + opt_depth > MAX_TYPE_DEPTH:
+                    raise JanusError(
+                        q.file,
+                        q.line,
+                        q.column,
+                        f"type nesting exceeds maximum depth ({MAX_TYPE_DEPTH})",
+                        "simplify the nested optional type",
+                    )
+                base = OptionalType(inner=base, file=q.file, line=q.line, column=q.column)
+            return base
+        finally:
+            self.type_depth -= 1
 
     def _parse_struct_decl(self) -> StructDecl:
         kw = self._expect("STRUCT", "expected 'struct'")
@@ -438,21 +464,33 @@ class Parser:
 
     def _parse_block(self) -> Block:
         lbrace = self._expect("LBRACE", "expected '{' to start block", "add '{' before the block body")
-        self._skip_newlines()
-        stmts: List[Stmt] = []
-        while self._current().kind != "RBRACE":
-            if self._current().kind == "EOF":
+        self.block_depth += 1
+        try:
+            if self.block_depth > MAX_BLOCK_DEPTH:
                 raise JanusError(
-                    self._current().file,
-                    self._current().line,
-                    self._current().column,
-                    "unclosed block: expected '}'",
-                    "add a matching '}'",
+                    lbrace.file,
+                    lbrace.line,
+                    lbrace.column,
+                    f"block nesting exceeds maximum depth ({MAX_BLOCK_DEPTH})",
+                    "extract inner blocks into helper functions",
                 )
-            stmts.append(self._parse_statement())
             self._skip_newlines()
-        self._advance()
-        return Block(statements=stmts, file=lbrace.file, line=lbrace.line, column=lbrace.column)
+            stmts: List[Stmt] = []
+            while self._current().kind != "RBRACE":
+                if self._current().kind == "EOF":
+                    raise JanusError(
+                        self._current().file,
+                        self._current().line,
+                        self._current().column,
+                        "unclosed block: expected '}'",
+                        "add a matching '}'",
+                    )
+                stmts.append(self._parse_statement())
+                self._skip_newlines()
+            self._advance()
+            return Block(statements=stmts, file=lbrace.file, line=lbrace.line, column=lbrace.column)
+        finally:
+            self.block_depth -= 1
 
     def _parse_statement(self) -> Stmt:
         tok = self._current()

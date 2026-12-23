@@ -978,6 +978,7 @@ class CEmitter:
         subj_code = self._emit_expr(expr.subject, indent)
         subj_tmp = self._fresh_tmp()
         self._emit_line(indent, f"{self._c_type(subj_t)} {subj_tmp} = {subj_code};")
+        self._emit_line(indent, f"(void){subj_tmp};")
         # Track subj_tmp in a wrapper scope so return/break/continue/'?' inside arms release it too.
         self.scope_stack.append([])
         self._track_local(subj_tmp, subj_t)
@@ -990,9 +991,10 @@ class CEmitter:
         first = True
         for arm in expr.arms:
             kw = "if" if first else "else if"
+            was_first = first
             first = False
             if arm.kind == "wildcard":
-                self._emit_line(indent, "else {")
+                self._emit_line(indent, "{" if was_first else "else {")
             elif arm.kind == "enum":
                 einfo = self.check.enums[arm.enum_name or ""]
                 vinfo = einfo.variant_map[arm.variant or ""]

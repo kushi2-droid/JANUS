@@ -206,6 +206,43 @@ fn main() {
             Parser(Lexer(deep, "deep.jn").tokenize()).parse()
         self.assertIn("nesting", ctx.exception.message.lower())
 
+    def test_wildcard_only_match_compiles_and_runs(self) -> None:
+        src = """
+fn main() {
+    let x = 5
+    let y = match x {
+        _ => 99
+    }
+    print(y)
+}
+"""
+        res = _run_jn(src, check_leaks=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, "99\n")
+
+    def test_deeply_nested_blocks_report_diagnostic(self) -> None:
+        from compiler.diagnostics import JanusError
+        from compiler.lexer import Lexer
+        from compiler.parser import Parser
+
+        deep = "fn main() {\n" + ("if true {\n" * 400) + "let x = 1\n" + ("}\n" * 400) + "}\n"
+        with self.assertRaises(JanusError) as ctx:
+            Parser(Lexer(deep, "deep_block.jn").tokenize()).parse()
+        self.assertIn("nesting", ctx.exception.message.lower())
+
+    def test_deeply_nested_types_report_diagnostic(self) -> None:
+        from compiler.diagnostics import JanusError
+        from compiler.lexer import Lexer
+        from compiler.parser import Parser
+
+        for src in (
+            "fn main() {\n    let x: " + ("[" * 400) + "i64" + ("]" * 400) + " = []\n}\n",
+            "fn main() {\n    let x: i64" + ("?" * 400) + " = none\n}\n",
+        ):
+            with self.assertRaises(JanusError) as ctx:
+                Parser(Lexer(src, "deep_type.jn").tokenize()).parse()
+            self.assertIn("nesting", ctx.exception.message.lower())
+
 
 if __name__ == "__main__":
     unittest.main()
