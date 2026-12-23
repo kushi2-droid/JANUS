@@ -22,6 +22,7 @@ RUNTIME_SOURCES = [
     RUNTIME_DIR / "jn_arc.c",
     RUNTIME_DIR / "jn_string.c",
     RUNTIME_DIR / "jn_list.c",
+    RUNTIME_DIR / "jn_map.c",
     RUNTIME_DIR / "jn_term.c",
 ]
 
