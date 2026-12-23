@@ -62,7 +62,7 @@ i64    bool
 - Keywords cannot be used as variable names.
 
 ### 2.5 Literals
-- **Integer literals:** One or more ASCII decimal digits (`0`–`9`), representing a value of type `i64`. No underscores, hex, or binary prefixes in v0.1. Valid range is `0` to `92233720368546875807` (`INT64_MAX`), with unary `-` on literal `92233720368546875808` special-cased to produce `INT64_MIN` (`-92233720368546875808`).
+- **Integer literals:** One or more ASCII decimal digits (`0`–`9`), representing a value of type `i64`. No underscores, hex, or binary prefixes in v0.1. Valid range is `0` to `9223372036854775807` (`INT64_MAX`), with unary `-` on literal `9223372036854775808` special-cased to produce `INT64_MIN` (`-9223372036854775808`).
 - **Boolean literals:** `true` and `false`, of type `bool`.
 - **String literals:** Plain text enclosed in double quotes `"..."`.
   - No string interpolation (`"{expr}"` is plain literal text in v0.1; interpolation arrives in v0.2).
@@ -140,7 +140,7 @@ Notes:
 ## 4. Static Typing & Type Inference Rules
 
 ### 4.1 Types in v0.1
-- `i64`: signed 64-bit two's-complement integer (`-92233720368546875808` to `92233720368546875807`, i.e., `INT64_MIN` to `INT64_MAX`).
+- `i64`: signed 64-bit two's-complement integer (`-9223372036854775808` to `9223372036854775807`, i.e., `INT64_MIN` to `INT64_MAX`).
 - `bool`: boolean (`true` or `false`).
 - String literal (`<str_lit>`): compile-time constant plain text allowed **only** as an argument to `print(...)` in v0.1. It cannot be stored in a `let` variable or assigned in v0.1 until `String` arrives in v0.2. (Any attempt to bind a string literal in v0.1 produces a clear diagnostic pointing to v0.2.)
 
@@ -309,7 +309,7 @@ fn main() {
 All open questions were approved and locked before coding v0.1:
 
 - **OQ-1 (String escapes):** Support only `\n`, `\t`, `\r`, `\\`, `\"` in v0.1 and reject unknown escapes at compile time.
-- **OQ-2 (Integer literals):** Decimal digits only in v0.1, with unary `-` on `92233720368546875808` special-cased for `INT64_MIN`.
+- **OQ-2 (Integer literals):** Decimal digits only in v0.1, with unary `-` on `9223372036854775808` special-cased for `INT64_MIN`.
 - **OQ-3 (`print`):** Single-argument `print` (`i64`, `bool`, or string literal), always newline-terminated, printing booleans as `true` / `false`.
 - **OQ-4 (`read_int`):** On EOF, non-integer text, or out-of-range input, print a clear runtime error to `stderr` and exit with code `1`.
 - **OQ-5 (Logical operators & unary `+`):** Omit boolean logical operators and unary `+` in v0.1 (spelling will be decided in v0.2).
