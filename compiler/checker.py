@@ -711,6 +711,8 @@ class TypeChecker:
             final_type = val_type
         self.all_declared.add(stmt.name)
         self.scopes[-1][stmt.name] = Symbol(stmt.name, final_type, stmt.mutable, stmt.line, stmt.column)
+        if self._capture_stack:
+            self._capture_stack[-1][0].add(stmt.name)
         self.stmt_var_types[id(stmt)] = final_type
 
     def _check_assign(self, stmt: AssignStmt) -> None:
@@ -768,6 +770,8 @@ class TypeChecker:
         self.for_iter_types[id(stmt)] = iter_var_t
         self.all_declared.add(stmt.var_name)
         self.scopes.append({stmt.var_name: Symbol(stmt.var_name, iter_var_t, False, stmt.line, stmt.column)})
+        if self._capture_stack:
+            self._capture_stack[-1][0].add(stmt.var_name)
         self.loop_depth += 1
         try:
             for s in stmt.body.statements:
@@ -981,6 +985,12 @@ class TypeChecker:
                 raise JanusError(arm.file, arm.line, arm.column, f"unsupported match arm kind '{arm.kind}'")
 
             self.scopes.append(arm_scope)
+            added_capture_locals: List[str] = []
+            if self._capture_stack:
+                for bname in arm_scope:
+                    if bname not in self._capture_stack[-1][0]:
+                        self._capture_stack[-1][0].add(bname)
+                        added_capture_locals.append(bname)
             try:
                 if isinstance(arm.body, Block):
                     for st in arm.body.statements:
@@ -995,6 +1005,9 @@ class TypeChecker:
                         elif not self._is_assignable(result_type, arm_t):
                             raise JanusError(arm.body.file, arm.body.line, arm.body.column, f"match arm type mismatch: expected '{result_type}', found '{arm_t}'")
             finally:
+                if self._capture_stack:
+                    for bname in added_capture_locals:
+                        self._capture_stack[-1][0].discard(bname)
                 self.scopes.pop()
                 self.all_declared = saved_declared
 
@@ -1036,8 +1049,6 @@ class TypeChecker:
         try:
             if isinstance(expr.body, Block):
                 for st in expr.body.statements:
-                    if isinstance(st, LetStmt):
-                        local_names.add(st.name)
                     self._check_stmt(st)
                 ret_t = self.current_return_type
             else:

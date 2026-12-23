@@ -109,6 +109,43 @@ fn main() {
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.strip(), "built")
 
+    def test_bug4_closure_nested_locals_for_and_match_not_captured(self) -> None:
+        src = """
+enum Opt {
+    SomeVal(i64)
+    Empty
+}
+
+fn main() {
+    let f = |x: i64| -> i64 {
+        if x > 0 {
+            let y = x + 1
+            return y
+        }
+        return 0
+    }
+    let g = |n: i64| -> i64 {
+        let mut total = 0
+        for i in 0..n {
+            total = total + i
+        }
+        return total
+    }
+    let h = |o: Opt| -> i64 {
+        return match o {
+            Opt.SomeVal(v) => v * 2
+            Opt.Empty => 0
+        }
+    }
+    print(f(5))
+    print(g(5))
+    print(h(Opt.SomeVal(7)))
+}
+"""
+        res = _run_jn(src, check_leaks=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.splitlines(), ["6", "10", "14"])
+
 
 if __name__ == "__main__":
     unittest.main()
