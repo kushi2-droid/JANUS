@@ -9,11 +9,13 @@ from compiler.ast_nodes import (
     BoolLit,
     BreakStmt,
     Call,
+    CharLit,
     ContinueStmt,
     Expr,
     ExprStmt,
     FieldAccess,
     FieldDecl,
+    FloatLit,
     FnDecl,
     ForStmt,
     IfStmt,
@@ -506,6 +508,12 @@ class Parser:
                     "use a value within the signed 64-bit integer range",
                 )
             return IntLit(val, tok.file, tok.line, tok.column)
+        if tok.kind == "FLOAT":
+            self._advance()
+            return FloatLit(float(tok.value), tok.file, tok.line, tok.column)
+        if tok.kind == "CHAR":
+            self._advance()
+            return CharLit(ord(tok.value), tok.file, tok.line, tok.column)
         if tok.kind == "TRUE":
             self._advance()
             return BoolLit(True, tok.file, tok.line, tok.column)

@@ -2,8 +2,8 @@
 
 ## Current Status
 
-- **Phase:** v0.3 spec draft (awaiting owner approval before coding v0.3)
-- **Active Milestone:** Approve `docs/JANUS_SPEC_V0_3.md` (V3-OQ-1 through V3-OQ-10)
+- **Phase:** v0.3 implementation (spec locked)
+- **Active Milestone:** v0.3 — Expression evaluator (`examples/expr_eval.jn`) runs with zero leaks
 - **Coverage Score:** 6 / 100 automated (`janus coverage` runs with leak checking enabled)
 - **Latest Tag:** `v0.2` (`3b9d886`, preceded by `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 
@@ -62,7 +62,7 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 
 | Task | Scope | Passing Test | Failing Test | Status |
 | --- | --- | --- | --- | --- |
-| v0.3-01 | `f64` & `char` runtime helpers + lexer/parser/checker/emitter | Decimal arithmetic, conversions, `char` literals, `char_at`, formatting in `print`/interpolation | Out-of-bounds `char_at`, implicit `i64`+`f64` mix, invalid `char` literal fail cleanly | Pending |
+| v0.3-01 | `f64` & `char` runtime helpers + lexer/parser/checker/emitter | Decimal arithmetic, conversions, `char` literals, `char_at`, formatting in `print`/interpolation | Out-of-bounds `char_at`, implicit `i64`+`f64` mix, invalid `char` literal fail cleanly | Done |
 | v0.3-02 | `enum` (ARC-managed, recursive) & exhaustive `match` | Recursive AST enum, unit/payload variants, match as expression and statement, `live_allocs == 0` | Non-exhaustive `match`, wrong payload arity, mismatched arm types fail with fix message | Pending |
 | v0.3-03 | Optionals `T?`, `none`, `Result<T, E>`, `ok`/`err`, `?` propagation, `weak_upgrade` | `match` on `T?` / `Result`, `?` unwraps and propagates early return with `live_allocs == 0` | Using `?` in incompatible function or unwrapping `none`/`err` fails cleanly | Pending |
 | v0.3-04 | `Map<K, V>` & `Set<T>` C11 hash-table runtime (`runtime/jn_map.h/.c`) + compiler wiring | Insert/lookup/update/remove/keys/items for `i64`/`String` keys, `live_allocs == 0` | Mutating immutable map/set fails at compile time; bad key type rejected | Pending |

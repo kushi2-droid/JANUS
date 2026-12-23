@@ -34,6 +34,14 @@ STRING_ESCAPES = {
     '"': '"',
 }
 
+CHAR_ESCAPES = {
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    "\\": "\\",
+    "'": "'",
+}
+
 TWO_CHAR_TOKENS = {
     "==": "EQEQ",
     "!=": "NEQ",
@@ -162,6 +170,10 @@ class Lexer:
                 self._advance()
                 self._emit_string(tokens, start_line, start_col)
                 continue
+            if ch == "'":
+                self._advance()
+                tokens.append(self._read_char(start_line, start_col))
+                continue
             if "0" <= ch <= "9":
                 tokens.append(self._read_number(start_line, start_col))
                 continue
@@ -270,6 +282,52 @@ class Lexer:
             self._advance()
             chars.append(ch)
 
+    def _read_char(self, start_line: int, start_col: int) -> Token:
+        # Opening single quote already consumed.
+        ch = self._peek()
+        if ch == "" or ch == "\n" or ch == "\r":
+            raise JanusError(
+                self.file,
+                start_line,
+                start_col,
+                "unterminated char literal",
+                "add a closing \"'\" character",
+            )
+        if ch == "'":
+            raise JanusError(
+                self.file,
+                start_line,
+                start_col,
+                "empty char literal ''",
+                "put exactly one character inside single quotes, e.g. 'a'",
+            )
+        if ch == "\\":
+            esc_line, esc_col = self.line, self.column
+            self._advance()
+            nxt = self._peek()
+            if nxt not in CHAR_ESCAPES:
+                raise JanusError(
+                    self.file,
+                    esc_line,
+                    esc_col,
+                    f"unknown escape sequence '\\{nxt}' in char literal",
+                    r"use only \n, \t, \r, \\, or \'",
+                )
+            self._advance()
+            value = CHAR_ESCAPES[nxt]
+        else:
+            value = self._advance()
+        if self._peek() != "'":
+            raise JanusError(
+                self.file,
+                start_line,
+                start_col,
+                "char literal must contain exactly one character",
+                "use double quotes \"...\" for multi-character strings",
+            )
+        self._advance()
+        return Token("CHAR", value, self.file, start_line, start_col)
+
     def _read_number(self, start_line: int, start_col: int) -> Token:
         chars: List[str] = []
         while True:
@@ -281,9 +339,23 @@ class Lexer:
                     self.file,
                     self.line,
                     self.column,
-                    "underscores in integer literals are not supported",
+                    "underscores in numeric literals are not supported",
                     "write the digits without '_'",
                 )
+            elif ch == "." and ("0" <= self._peek(1) <= "9"):
+                # Decimal point followed by digit => f64 literal (leaves '..' range intact).
+                chars.append(self._advance())
+                while "0" <= self._peek() <= "9":
+                    chars.append(self._advance())
+                if self._peek() == ".":
+                    raise JanusError(
+                        self.file,
+                        self.line,
+                        self.column,
+                        "invalid second '.' in f64 literal",
+                        "use a single decimal point, e.g. 3.14",
+                    )
+                return Token("FLOAT", "".join(chars), self.file, start_line, start_col)
             elif ("a" <= ch <= "z") or ("A" <= ch <= "Z"):
                 raise JanusError(
                     self.file,
@@ -363,6 +435,11 @@ class Lexer:
             if ch == '"':
                 self._advance()
                 self._emit_string(tokens, start_line, start_col)
+                continue
+
+            if ch == "'":
+                self._advance()
+                tokens.append(self._read_char(start_line, start_col))
                 continue
 
             if "0" <= ch <= "9":

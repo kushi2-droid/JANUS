@@ -44,6 +44,22 @@ class IntLit:
 
 
 @dataclass(frozen=True)
+class FloatLit:
+    value: float
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class CharLit:
+    value: int  # Unicode scalar value (uint32_t)
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
 class BoolLit:
     value: bool
     file: str
@@ -140,6 +156,8 @@ class StructLit:
 
 Expr = Union[
     IntLit,
+    FloatLit,
+    CharLit,
     BoolLit,
     StringLit,
     InterpString,

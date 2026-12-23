@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -117,6 +118,56 @@ void jn_print_str(const char *value) {
 void jn_print_i64(int64_t value) {
     printf("%" PRId64 "\n", value);
     fflush(stdout);
+}
+
+void jn_print_f64(double value) {
+    printf("%.15g\n", value);
+    fflush(stdout);
+}
+
+void jn_print_char(uint32_t value) {
+    if (value <= 0x7FU) {
+        fputc((int)value, stdout);
+    } else if (value <= 0x7FFU) {
+        fputc((int)(0xC0U | (value >> 6)), stdout);
+        fputc((int)(0x80U | (value & 0x3FU)), stdout);
+    } else if (value <= 0xFFFFU) {
+        fputc((int)(0xE0U | (value >> 12)), stdout);
+        fputc((int)(0x80U | ((value >> 6) & 0x3FU)), stdout);
+        fputc((int)(0x80U | (value & 0x3FU)), stdout);
+    } else if (value <= 0x10FFFFU) {
+        fputc((int)(0xF0U | (value >> 18)), stdout);
+        fputc((int)(0x80U | ((value >> 12) & 0x3FU)), stdout);
+        fputc((int)(0x80U | ((value >> 6) & 0x3FU)), stdout);
+        fputc((int)(0x80U | (value & 0x3FU)), stdout);
+    } else {
+        jn_runtime_trap("invalid Unicode scalar value in char");
+    }
+    fputc('\n', stdout);
+    fflush(stdout);
+}
+
+double jn_to_f64(int64_t value) {
+    return (double)value;
+}
+
+int64_t jn_to_i64(double value) {
+    if (!isfinite(value)) {
+        jn_runtime_trap("to_i64 failed: value is NaN or infinite");
+    }
+    /* Upper exclusive bound 2^63 is exact in IEEE-754 double. */
+    if (value < -9223372036854775808.0 || value >= 9223372036854775808.0) {
+        jn_runtime_trap("to_i64 failed: value out of i64 range");
+    }
+    return (int64_t)value;
+}
+
+bool jn_is_digit(uint32_t value) {
+    return value >= (uint32_t)'0' && value <= (uint32_t)'9';
+}
+
+int64_t jn_char_to_i64(uint32_t value) {
+    return (int64_t)value;
 }
 
 void jn_print_bool(bool value) {

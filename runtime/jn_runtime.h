@@ -16,7 +16,14 @@ int64_t jn_i64_mod(int64_t a, int64_t b);
 
 void jn_print_str(const char *value);
 void jn_print_i64(int64_t value);
+void jn_print_f64(double value);
+void jn_print_char(uint32_t value);
 void jn_print_bool(bool value);
+
+double jn_to_f64(int64_t value);
+int64_t jn_to_i64(double value);
+bool jn_is_digit(uint32_t value);
+int64_t jn_char_to_i64(uint32_t value);
 
 int64_t jn_read_int(void);
 int64_t jn_random(int64_t min_val, int64_t max_val);

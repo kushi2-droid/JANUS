@@ -10,10 +10,12 @@ from compiler.ast_nodes import (
     BoolLit,
     BreakStmt,
     Call,
+    CharLit,
     ContinueStmt,
     Expr,
     ExprStmt,
     FieldAccess,
+    FloatLit,
     FnDecl,
     ForStmt,
     IfStmt,
@@ -76,6 +78,8 @@ class WeakTypeVal:
 TypeVal = Union[PrimitiveType, ListTypeVal, StructTypeVal, WeakTypeVal]
 
 I64 = PrimitiveType("i64")
+F64 = PrimitiveType("f64")
+CHAR = PrimitiveType("char")
 BOOL = PrimitiveType("bool")
 STRING = PrimitiveType("String")
 UNIT = PrimitiveType("unit")
@@ -171,7 +175,7 @@ class TypeChecker:
         for s in program.structs:
             if s.name in self.structs:
                 raise JanusError(s.file, s.line, s.column, f"duplicate struct '{s.name}'")
-            if s.name in ("i64", "bool", "String"):
+            if s.name in ("i64", "f64", "char", "bool", "String"):
                 raise JanusError(s.file, s.line, s.column, f"cannot redefine built-in type '{s.name}'")
             self.structs[s.name] = StructInfo(s.name, [], {})
 
@@ -218,6 +222,10 @@ class TypeChecker:
         if isinstance(node, SimpleType):
             if node.name == "i64":
                 return I64
+            if node.name == "f64":
+                return F64
+            if node.name == "char":
+                return CHAR
             if node.name == "bool":
                 return BOOL
             if node.name == "String":
@@ -588,6 +596,10 @@ class TypeChecker:
     def _infer_expr(self, expr: Expr) -> TypeVal:
         if isinstance(expr, IntLit):
             return I64
+        if isinstance(expr, FloatLit):
+            return F64
+        if isinstance(expr, CharLit):
+            return CHAR
         if isinstance(expr, BoolLit):
             return BOOL
         if isinstance(expr, StringLit):
@@ -596,13 +608,13 @@ class TypeChecker:
             for part in expr.parts:
                 if not isinstance(part, str):
                     pt = self._check_expr(part)
-                    if pt not in (I64, BOOL, STRING):
+                    if pt not in (I64, F64, CHAR, BOOL, STRING):
                         raise JanusError(
                             part.file,
                             part.line,
                             part.column,
                             f"cannot interpolate type '{pt}' in string",
-                            "interpolate 'i64', 'bool', or 'String' values",
+                            "interpolate 'i64', 'f64', 'char', 'bool', or 'String' values",
                         )
             return STRING
         if isinstance(expr, VarRef):
@@ -619,9 +631,9 @@ class TypeChecker:
         if isinstance(expr, UnaryOp):
             op_t = self._check_expr(expr.operand)
             if expr.op == "-":
-                if op_t != I64:
-                    raise JanusError(expr.file, expr.line, expr.column, f"unary '-' requires 'i64', found '{op_t}'")
-                return I64
+                if op_t not in (I64, F64):
+                    raise JanusError(expr.file, expr.line, expr.column, f"unary '-' requires 'i64' or 'f64', found '{op_t}'")
+                return op_t
             if expr.op == "not":
                 if op_t != BOOL:
                     raise JanusError(expr.file, expr.line, expr.column, f"'not' requires 'bool', found '{op_t}'")
@@ -757,31 +769,33 @@ class TypeChecker:
             return BOOL
         if expr.op == "+" and left_t == STRING and right_t == STRING:
             return STRING
+        if expr.op in ("+", "-", "*", "/") and left_t == F64 and right_t == F64:
+            return F64
         if expr.op in ("+", "-", "*", "/", "%"):
             if left_t != I64 or right_t != I64:
                 raise JanusError(
                     expr.file,
                     expr.line,
                     expr.column,
-                    f"operator '{expr.op}' requires two 'i64' operands (or two 'String' for '+'), found '{left_t}' and '{right_t}'",
+                    f"operator '{expr.op}' requires matching 'i64' operands (or 'f64' for +-*/, 'String' for '+'), found '{left_t}' and '{right_t}'",
                 )
             return I64
         if expr.op in ("<", "<=", ">", ">="):
-            if left_t != I64 or right_t != I64:
+            if left_t != right_t or left_t not in (I64, F64, CHAR):
                 raise JanusError(
                     expr.file,
                     expr.line,
                     expr.column,
-                    f"operator '{expr.op}' requires two 'i64' operands, found '{left_t}' and '{right_t}'",
+                    f"operator '{expr.op}' requires matching 'i64', 'f64', or 'char' operands, found '{left_t}' and '{right_t}'",
                 )
             return BOOL
         if expr.op in ("==", "!="):
-            if left_t != right_t or left_t not in (I64, BOOL, STRING):
+            if left_t != right_t or left_t not in (I64, F64, CHAR, BOOL, STRING):
                 raise JanusError(
                     expr.file,
                     expr.line,
                     expr.column,
-                    f"operator '{expr.op}' requires matching 'i64', 'bool', or 'String' operands, found '{left_t}' and '{right_t}'",
+                    f"operator '{expr.op}' requires matching 'i64', 'f64', 'char', 'bool', or 'String' operands, found '{left_t}' and '{right_t}'",
                 )
             return BOOL
         raise JanusError(expr.file, expr.line, expr.column, f"unsupported binary operator '{expr.op}'")
@@ -812,9 +826,44 @@ class TypeChecker:
             if len(args) != 1:
                 raise JanusError(call.file, call.line, call.column, f"print expects exactly 1 argument, found {len(args)}")
             arg_t = self._check_expr(args[0])
-            if arg_t not in (STRING, I64, BOOL):
+            if arg_t not in (STRING, I64, F64, CHAR, BOOL):
                 raise JanusError(args[0].file, args[0].line, args[0].column, f"print cannot accept type '{arg_t}'")
             return UNIT
+        if name == "to_f64":
+            if len(args) != 1:
+                raise JanusError(call.file, call.line, call.column, f"to_f64 expects 1 argument, found {len(args)}")
+            a0 = self._check_expr(args[0])
+            if a0 != I64:
+                raise JanusError(args[0].file, args[0].line, args[0].column, f"to_f64 expects 'i64', found '{a0}'")
+            return F64
+        if name == "to_i64":
+            if len(args) != 1:
+                raise JanusError(call.file, call.line, call.column, f"to_i64 expects 1 argument, found {len(args)}")
+            a0 = self._check_expr(args[0])
+            if a0 != F64:
+                raise JanusError(args[0].file, args[0].line, args[0].column, f"to_i64 expects 'f64', found '{a0}'")
+            return I64
+        if name == "char_at":
+            if len(args) != 2:
+                raise JanusError(call.file, call.line, call.column, f"char_at expects 2 arguments (s, index), found {len(args)}")
+            a0, a1 = self._check_expr(args[0]), self._check_expr(args[1])
+            if a0 != STRING or a1 != I64:
+                raise JanusError(call.file, call.line, call.column, f"char_at expects (String, i64), found ({a0}, {a1})")
+            return CHAR
+        if name == "is_digit":
+            if len(args) != 1:
+                raise JanusError(call.file, call.line, call.column, f"is_digit expects 1 argument, found {len(args)}")
+            a0 = self._check_expr(args[0])
+            if a0 != CHAR:
+                raise JanusError(args[0].file, args[0].line, args[0].column, f"is_digit expects 'char', found '{a0}'")
+            return BOOL
+        if name == "char_to_i64":
+            if len(args) != 1:
+                raise JanusError(call.file, call.line, call.column, f"char_to_i64 expects 1 argument, found {len(args)}")
+            a0 = self._check_expr(args[0])
+            if a0 != CHAR:
+                raise JanusError(args[0].file, args[0].line, args[0].column, f"char_to_i64 expects 'char', found '{a0}'")
+            return I64
         if name == "read_int":
             if len(args) != 0:
                 raise JanusError(call.file, call.line, call.column, f"read_int expects 0 arguments, found {len(args)}")
