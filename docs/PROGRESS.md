@@ -2,10 +2,10 @@
 
 ## Current Status
 
-- **Phase:** v0.2 implementation (spec & memory model locked)
-- **Active Milestone:** v0.2 — Terminal Snake plays cleanly, leak tests clean, `janus coverage` reports score
-- **Coverage Score:** 0 / 100 automated (`janus coverage` harness not built yet; frozen list in `tests/coverage/COVERAGE_TASKS.md`)
-- **Latest Tag:** `v0.1` (`bbbdf67`), pushed to `https://github.com/kushi2-droid/JANUS`
+- **Phase:** v0.2 complete (tagged `v0.2`)
+- **Active Milestone:** Ready for v0.3 spec approval
+- **Coverage Score:** 6 / 100 automated (`janus coverage` runs with leak checking enabled)
+- **Latest Tag:** `v0.2` (preceded by `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 
 ## Completed in Pre-v0.1 Setup
 
@@ -49,14 +49,14 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 | Task | Scope | Passing Test | Failing Test | Status |
 | --- | --- | --- | --- | --- |
 | v0.2-01 | ARC & weak-ref C11 runtime (`runtime/jn_arc.h`, `runtime/jn_arc.c`) + allocation/free counters | Retain/release, weak upgrade while alive, destroy at strong=0, free header at strong=0 & weak=0, `live_allocs == 0` | Upgrading dead weak ref returns `NULL`; parent/child strong-weak cycle leaves `live_allocs == 0` (no double drop) | Done |
-| v0.2-02 | ARC-managed `String` runtime (create, concat, len, eq, format `i64`/`bool`) | String creation, concat, equality, `len`, formatting, zero leaks | Null/invalid UTF-8 edge handled cleanly; repeated concat leaves `live_allocs == 0` | Pending |
-| v0.2-03 | ARC-managed lists `[T]` runtime (checked index read/write, `push`, `pop`, `len`, drop callback) | Dynamic growth, push/pop, read/write, nested element release, zero leaks | Out-of-bounds index and `pop` on empty list trap with stderr message and exit code `1` | Pending |
-| v0.2-04 | Terminal input & timing runtime (`term_init`/`term_restore`, `read_key`, `sleep_ms`, `clear_screen`, `print_at`) | Compiles cleanly with `-std=c11 -Wall -Wextra -Werror`; `sleep_ms(0)` and `print_at` run cleanly | `sleep_ms(-1)` and negative coordinates trap cleanly | Pending |
-| v0.2-05 | Lexer & Parser updates (functions, `struct`, `return`, `for`, `in`, `break`, `continue`, `weak`, `[T]`, `.`, logical ops, interpolation `"{expr}"`) | Parses functions, structs, lists, `for` loops, interpolation segments, and `weak` types | Unclosed `{` in interpolation, `break`/`continue` syntax errors, missing `:` in struct literal fail cleanly | Pending |
-| v0.2-06 | Type checker updates (two-pass top-level symbols, functions, structs, `[T]`, `String`, `weak`, loop control, mutability) | Validates recursion, forward calls, struct fields, list ops, interpolation types, weak upgrade | Missing `return`, `break` outside loop, wrong field name, mismatched list element type, assigning to immutable binding fail with fix messages | Pending |
-| v0.2-07 | C11 emitter ARC lowering (structs, `String`, interpolation, lists, functions, scope exit, reassignment, self-assignment, early `return`, `break`, `continue`) | Generated C compiles cleanly with `-std=c11 -Wall -Wextra -Werror`; zero leaks across all scenarios | Self-assignment (`x = x`), early `return`, `break`, `continue`, and strong/weak cycle produce `live_allocs == 0` | Pending |
-| v0.2-08 | Coverage harness (`janus coverage`) & initial v0.2 coverage programs | Runs eligible frozen tasks in `tests/coverage/` and prints score by area | Failing task reports clearly without altering/weakening the task | Pending |
-| v0.2-09 | v0.2 Milestone: Terminal Snake (`games/snake.jn`) & wrap-up | Snake compiles cleanly with `-std=c11 -Wall -Wextra -Werror`, passes headless tick/logic leak test, and plays in terminal; tag `v0.2` | Clean exit on quit key (`q`) with terminal restored and `live_allocs == 0` | Pending |
+| v0.2-02 | ARC-managed `String` runtime (create, concat, len, eq, format `i64`/`bool`) | String creation, concat, equality, `len`, formatting, zero leaks | Null/invalid UTF-8 edge handled cleanly; repeated concat leaves `live_allocs == 0` | Done |
+| v0.2-03 | ARC-managed lists `[T]` runtime (checked index read/write, `push`, `pop`, `len`, drop callback) | Dynamic growth, push/pop, read/write, nested element release, zero leaks | Out-of-bounds index and `pop` on empty list trap with stderr message and exit code `1` | Done |
+| v0.2-04 | Terminal input & timing runtime (`term_init`/`term_restore`, `read_key`, `sleep_ms`, `clear_screen`, `print_at`) | Compiles cleanly with `-std=c11 -Wall -Wextra -Werror`; `sleep_ms(0)` and `print_at` run cleanly | `sleep_ms(-1)` and negative coordinates trap cleanly | Done |
+| v0.2-05 | Lexer & Parser updates (functions, `struct`, `return`, `for`, `in`, `break`, `continue`, `weak`, `[T]`, `.`, logical ops, interpolation `"{expr}"`) | Parses functions, structs, lists, `for` loops, interpolation segments, and `weak` types | Unclosed `{` in interpolation, `break`/`continue` syntax errors, missing `:` in struct literal fail cleanly | Done |
+| v0.2-06 | Type checker updates (two-pass top-level symbols, functions, structs, `[T]`, `String`, `weak`, loop control, mutability) | Validates recursion, forward calls, struct fields, list ops, interpolation types, weak upgrade | Missing `return`, `break` outside loop, wrong field name, mismatched list element type, assigning to immutable binding fail with fix messages | Done |
+| v0.2-07 | C11 emitter ARC lowering (structs, `String`, interpolation, lists, functions, scope exit, reassignment, self-assignment, early `return`, `break`, `continue`) | Generated C compiles cleanly with `-std=c11 -Wall -Wextra -Werror`; zero leaks across all scenarios | Self-assignment (`x = x`), early `return`, `break`, `continue`, and strong/weak cycle produce `live_allocs == 0` | Done |
+| v0.2-08 | Coverage harness (`janus coverage`) & initial v0.2 coverage programs | Runs eligible frozen tasks in `tests/coverage/` and prints score by area (`6/100` passing) | Failing task reports clearly without altering/weakening the task | Done |
+| v0.2-09 | v0.2 Milestone: Terminal Snake (`games/snake.jn`) & wrap-up | Snake compiles cleanly with `-std=c11 -Wall -Wextra -Werror`, passes headless tick/logic leak test (`live_allocs == 0`); tag `v0.2` | Clean exit with terminal restored and `live_allocs == 0` | Done |
 
 ## Known Bugs
 

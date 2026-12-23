@@ -1,0 +1,110 @@
+struct Point {
+    x: i64
+    y: i64
+}
+
+fn contains_point(pts: [Point], x: i64, y: i64) -> bool {
+    for p in pts {
+        if p.x == x and p.y == y {
+            return true
+        }
+    }
+    return false
+}
+
+fn draw_frame(width: i64, height: i64, snake: [Point], food: Point, score: i64) {
+    clear_screen()
+    for y in 0..height {
+        let mut row = ""
+        for x in 0..width {
+            if y == 0 or y == height - 1 or x == 0 or x == width - 1 {
+                row = row + "#"
+            } else if x == snake[0].x and y == snake[0].y {
+                row = row + "@"
+            } else if contains_point(snake, x, y) {
+                row = row + "o"
+            } else if x == food.x and y == food.y {
+                row = row + "*"
+            } else {
+                row = row + " "
+            }
+        }
+        print_at(0, y, row)
+    }
+    print_at(0, height, "Score: {score}  (arrows/WASD move, q quit)")
+}
+
+fn spawn_food(width: i64, height: i64, snake: [Point]) -> Point {
+    while true {
+        let fx = random(1, width - 2)
+        let fy = random(1, height - 2)
+        if not contains_point(snake, fx, fy) {
+            return Point { x: fx, y: fy }
+        }
+    }
+    return Point { x: 1, y: 1 }
+}
+
+fn main() {
+    let width = 24
+    let height = 14
+    let mut snake: [Point] = [
+        Point { x: 12, y: 7 },
+        Point { x: 11, y: 7 },
+        Point { x: 10, y: 7 },
+    ]
+    let mut dx = 1
+    let mut dy = 0
+    let mut food = spawn_food(width, height, snake)
+    let mut score = 0
+    let mut alive = true
+
+    term_init()
+    while alive {
+        draw_frame(width, height, snake, food, score)
+        sleep_ms(120)
+
+        let key = read_key()
+        if key == "q" or key == "Q" {
+            break
+        } else if (key == "up" or key == "w") and dy == 0 {
+            dx = 0
+            dy = -1
+        } else if (key == "down" or key == "s") and dy == 0 {
+            dx = 0
+            dy = 1
+        } else if (key == "left" or key == "a") and dx == 0 {
+            dx = -1
+            dy = 0
+        } else if (key == "right" or key == "d") and dx == 0 {
+            dx = 1
+            dy = 0
+        }
+
+        let nx = snake[0].x + dx
+        let ny = snake[0].y + dy
+        if nx <= 0 or nx >= width - 1 or ny <= 0 or ny >= height - 1 or contains_point(snake, nx, ny) {
+            alive = false
+            break
+        }
+
+        let ate = (nx == food.x and ny == food.y)
+        let mut next_snake: [Point] = [Point { x: nx, y: ny }]
+        let mut copy_count = len(snake) - 1
+        if ate {
+            copy_count = len(snake)
+        }
+        for i in 0..copy_count {
+            push(next_snake, snake[i])
+        }
+        if ate {
+            score = score + 10
+            food = spawn_food(width, height, next_snake)
+        }
+        snake = next_snake
+    }
+
+    term_restore()
+    print_at(0, height + 1, "Game Over! Final Score: {score}")
+    print("")
+}

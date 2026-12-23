@@ -9,6 +9,7 @@ import tempfile
 from typing import List, Optional
 
 from compiler.checker import TypeChecker
+from compiler.coverage import format_coverage_report, run_coverage
 from compiler.diagnostics import JanusError, format_cli_error
 from compiler.emitter import CEmitter
 from compiler.lexer import Lexer
@@ -114,6 +115,7 @@ def _print_usage(stream) -> None:
         "commands:\n"
         "  build <file.jn> [-o <output>]   compile to a native executable\n"
         "  run   <file.jn>                 compile and run immediately\n"
+        "  coverage                        run frozen coverage tasks and print score\n"
     )
 
 
@@ -124,6 +126,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if args else 1
 
     command = args[0]
+    if command == "coverage":
+        results, _ = run_coverage(check_leaks=True)
+        sys.stdout.write(format_coverage_report(results) + "\n")
+        return 0 if all(r.passed for r in results) else 1
+
     if command not in ("build", "run"):
         sys.stderr.write(
             format_cli_error(
