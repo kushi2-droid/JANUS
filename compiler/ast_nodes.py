@@ -30,7 +30,33 @@ class WeakType:
     column: int
 
 
-TypeNode = Union[SimpleType, ListType, WeakType]
+@dataclass(frozen=True)
+class OptionalType:
+    inner: "TypeNode"
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class GenericType:
+    name: str
+    args: List["TypeNode"]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class FnType:
+    params: List["TypeNode"]
+    return_type: Optional["TypeNode"]
+    file: str
+    line: int
+    column: int
+
+
+TypeNode = Union[SimpleType, ListType, WeakType, OptionalType, GenericType, FnType]
 
 
 # --- Expressions ---
@@ -154,21 +180,93 @@ class StructLit:
     column: int
 
 
+@dataclass(frozen=True)
+class NoneLit:
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class MethodCall:
+    target: "Expr"
+    name: str
+    args: List["Expr"]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class TryOp:
+    operand: "Expr"
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class MatchArm:
+    kind: str  # "enum", "some", "none", "ok", "err", "wildcard"
+    enum_name: Optional[str]
+    variant: Optional[str]
+    bindings: List[str]
+    body: Union["Expr", "Block"]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class MatchExpr:
+    subject: "Expr"
+    arms: List[MatchArm]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ClosureExpr:
+    params: List["Param"]
+    return_type: Optional[TypeNode]
+    body: Union["Expr", "Block"]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class GenericCall:
+    name: str
+    type_args: List[TypeNode]
+    args: List["Expr"]
+    file: str
+    line: int
+    column: int
+
+
 Expr = Union[
     IntLit,
     FloatLit,
     CharLit,
     BoolLit,
     StringLit,
+    NoneLit,
     InterpString,
     VarRef,
     UnaryOp,
     BinaryOp,
     Call,
+    GenericCall,
+    MethodCall,
+    TryOp,
     FieldAccess,
     IndexAccess,
     ListLit,
     StructLit,
+    MatchExpr,
+    ClosureExpr,
 ]
 
 
@@ -294,6 +392,9 @@ class FnDecl:
     file: str
     line: int
     column: int
+    type_params: List[str] = field(default_factory=list)
+    self_mutable: bool = False
+    has_self: bool = False
 
 
 @dataclass(frozen=True)
@@ -313,6 +414,57 @@ class StructDecl:
     file: str
     line: int
     column: int
+    type_params: List[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class VariantDecl:
+    name: str
+    fields: List[TypeNode]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class EnumDecl:
+    name: str
+    variants: List[VariantDecl]
+    file: str
+    line: int
+    column: int
+    type_params: List[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class MethodSigDecl:
+    name: str
+    params: List[Param]
+    return_type: Optional[TypeNode]
+    has_self: bool
+    self_mutable: bool
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class InterfaceDecl:
+    name: str
+    methods: List[MethodSigDecl]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ImplBlock:
+    interface_name: Optional[str]
+    target_name: str
+    methods: List[FnDecl]
+    file: str
+    line: int
+    column: int
 
 
 @dataclass(frozen=True)
@@ -322,4 +474,7 @@ class Program:
     file: str
     line: int
     column: int
+    enums: List[EnumDecl] = field(default_factory=list)
+    interfaces: List[InterfaceDecl] = field(default_factory=list)
+    impls: List[ImplBlock] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)

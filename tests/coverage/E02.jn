@@ -1,0 +1,15 @@
+fn safe_div(a: i64, b: i64) -> Result<i64, String> {
+    if b == 0 {
+        return err("division by zero")
+    }
+    return ok(a / b)
+}
+
+fn main() {
+    let a = read_int()
+    let b = read_int()
+    match safe_div(a, b) {
+        ok(v) => print(v)
+        err(e) => print(e)
+    }
+}

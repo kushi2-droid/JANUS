@@ -2,10 +2,10 @@
 
 ## Current Status
 
-- **Phase:** v0.3 implementation (spec locked)
-- **Active Milestone:** v0.3 — Expression evaluator (`examples/expr_eval.jn`) runs with zero leaks
-- **Coverage Score:** 6 / 100 automated (`janus coverage` runs with leak checking enabled)
-- **Latest Tag:** `v0.2` (`3b9d886`, preceded by `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
+- **Phase:** v0.3 complete (tagged `v0.3`)
+- **Active Milestone:** Ready for v0.4 spec approval (imports, multi-file, stdlib, files, CSV, JSON, time, CLI args)
+- **Coverage Score:** 17 / 100 automated (`janus coverage` runs with leak checking enabled)
+- **Latest Tag:** `v0.3` (preceded by `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 
 ## Completed in Pre-v0.1 Setup
 
@@ -63,14 +63,14 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 | Task | Scope | Passing Test | Failing Test | Status |
 | --- | --- | --- | --- | --- |
 | v0.3-01 | `f64` & `char` runtime helpers + lexer/parser/checker/emitter | Decimal arithmetic, conversions, `char` literals, `char_at`, formatting in `print`/interpolation | Out-of-bounds `char_at`, implicit `i64`+`f64` mix, invalid `char` literal fail cleanly | Done |
-| v0.3-02 | `enum` (ARC-managed, recursive) & exhaustive `match` | Recursive AST enum, unit/payload variants, match as expression and statement, `live_allocs == 0` | Non-exhaustive `match`, wrong payload arity, mismatched arm types fail with fix message | Pending |
-| v0.3-03 | Optionals `T?`, `none`, `Result<T, E>`, `ok`/`err`, `?` propagation, `weak_upgrade` | `match` on `T?` / `Result`, `?` unwraps and propagates early return with `live_allocs == 0` | Using `?` in incompatible function or unwrapping `none`/`err` fails cleanly | Pending |
-| v0.3-04 | `Map<K, V>` & `Set<T>` C11 hash-table runtime (`runtime/jn_map.h/.c`) + compiler wiring | Insert/lookup/update/remove/keys/items for `i64`/`String` keys, `live_allocs == 0` | Mutating immutable map/set fails at compile time; bad key type rejected | Pending |
-| v0.3-05 | Methods (`impl Type`) & Interfaces (`interface`, `impl I for T`, fat-pointer dispatch) | Method calls, heterogeneous `[Shape]` interface list dispatch, `live_allocs == 0` | Missing interface method or wrong method signature fails at compile time | Pending |
-| v0.3-06 | Generics (`<T>` monomorphization) for functions & structs | Generic `swap`, `Stack<T>`, `Queue<T>` instantiated for `i64` and `String`, `live_allocs == 0` | Wrong type argument count or mismatched generic argument fails cleanly | Pending |
-| v0.3-07 | Closures (ARC environment capture) + higher-order `filter`/`map` | Capturing locals, passing closures to functions, returning closures, `live_allocs == 0` | Wrong closure parameter/return type fails with clear error | Pending |
-| v0.3-08 | Coverage expansion for v0.3-unlocked tasks | Add honest `.jn` programs for newly unlocked Strings, Lists, Maps/Sets, Structs/Enums/Interfaces, Generics/Closures, and Errors tasks | Confirm zero weakened tasks; report real `janus coverage` score | Pending |
-| v0.3-09 | v0.3 Milestone: Expression Evaluator (`examples/expr_eval.jn`) & tag `v0.3` | Evaluates arithmetic with precedence, parens, unary `-`, floats, and `live_allocs == 0` | Syntax error / div-by-zero / mismatched paren returns clean `err(...)` | Pending |
+| v0.3-02 | `enum` (ARC-managed, recursive) & exhaustive `match` | Recursive AST enum, unit/payload variants, match as expression and statement, `live_allocs == 0` | Non-exhaustive `match`, wrong payload arity, mismatched arm types fail with fix message | Done |
+| v0.3-03 | Optionals `T?`, `none`, `Result<T, E>`, `ok`/`err`, `?` propagation, `weak_upgrade` | `match` on `T?` / `Result`, `?` unwraps and propagates early return with `live_allocs == 0` | Using `?` in incompatible function or unwrapping `none`/`err` fails cleanly | Done |
+| v0.3-04 | `Map<K, V>` & `Set<T>` C11 hash-table runtime (`runtime/jn_map.h/.c`) + compiler wiring | Insert/lookup/update/remove/keys/items for `i64`/`String` keys, `live_allocs == 0` | Mutating immutable map/set fails at compile time; bad key type rejected | Done |
+| v0.3-05 | Methods (`impl Type`) & Interfaces (`interface`, `impl I for T`, fat-pointer dispatch) | Method calls, heterogeneous `[Shape]` interface list dispatch, `live_allocs == 0` | Missing interface method or wrong method signature fails at compile time | Done |
+| v0.3-06 | Generics (`<T>` monomorphization) for functions & structs | Generic `swap`, `Stack<T>`, `Queue<T>` instantiated for `i64` and `String`, `live_allocs == 0` | Wrong type argument count or mismatched generic argument fails cleanly | Done |
+| v0.3-07 | Closures (ARC environment capture) + higher-order `filter`/`map` | Capturing locals, passing closures to functions, returning closures, `live_allocs == 0` | Wrong closure parameter/return type fails with clear error | Done |
+| v0.3-08 | Coverage expansion for v0.3-unlocked tasks | Added 11 new programs (`F03`, `F04`, `S01`, `S03`, `S04`, `L01`, `L02`, `T05`, `T09`, `E02`, `E04`); score **17 / 100** | Zero weakened tasks; all pass with `live_allocs == 0` | Done |
+| v0.3-09 | v0.3 Milestone: Expression Evaluator (`examples/expr_eval.jn`) & tag `v0.3` | Evaluates arithmetic with precedence, parens, unary `-`, floats, and `live_allocs == 0` | Syntax error / div-by-zero / mismatched paren returns clean `err(...)` | Done |
 
 ## Known Bugs
 

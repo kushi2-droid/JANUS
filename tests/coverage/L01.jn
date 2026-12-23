@@ -1,0 +1,12 @@
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let mut total = 0
+    for v in xs {
+        total = total + v
+    }
+    print(total)
+}

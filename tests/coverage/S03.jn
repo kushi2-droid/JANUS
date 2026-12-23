@@ -1,0 +1,13 @@
+fn reverse_str(s: String) -> String {
+    let mut out = ""
+    let n = len(s)
+    for i in 0..n {
+        let ch = char_at(s, n - 1 - i)
+        out = "{out}{ch}"
+    }
+    return out
+}
+
+fn main() {
+    print(reverse_str("janus"))
+}

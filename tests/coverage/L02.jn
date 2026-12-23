@@ -1,0 +1,19 @@
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let mut mn = xs[0]
+    let mut mx = xs[0]
+    for v in xs {
+        if v < mn {
+            mn = v
+        }
+        if v > mx {
+            mx = v
+        }
+    }
+    print(mn)
+    print(mx)
+}

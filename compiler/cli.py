@@ -13,6 +13,7 @@ from compiler.coverage import format_coverage_report, run_coverage
 from compiler.diagnostics import JanusError, format_cli_error
 from compiler.emitter import CEmitter
 from compiler.lexer import Lexer
+from compiler.monomorph import monomorphize
 from compiler.parser import Parser
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -42,9 +43,10 @@ def find_c_compiler() -> str:
 
 
 def compile_to_c(source: str, file_label: str) -> str:
-    """Run lexer -> parser -> type checker -> C11 emitter."""
+    """Run lexer -> parser -> monomorphize -> type checker -> C11 emitter."""
     tokens = Lexer(source, file_label).tokenize()
     program = Parser(tokens).parse()
+    program = monomorphize(program)
     checked = TypeChecker().check(program)
     return CEmitter(checked).emit(program)
 

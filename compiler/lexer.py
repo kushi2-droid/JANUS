@@ -24,6 +24,15 @@ KEYWORDS = {
     "and",
     "or",
     "not",
+    "enum",
+    "match",
+    "none",
+    "some",
+    "ok",
+    "err",
+    "impl",
+    "interface",
+    "self",
 }
 
 STRING_ESCAPES = {
@@ -48,6 +57,7 @@ TWO_CHAR_TOKENS = {
     "<=": "LTE",
     ">=": "GTE",
     "->": "ARROW",
+    "=>": "FATARROW",
     "..": "DOTDOT",
 }
 
@@ -69,6 +79,8 @@ ONE_CHAR_TOKENS = {
     ":": "COLON",
     ",": "COMMA",
     ".": "DOT",
+    "?": "QUESTION",
+    "|": "PIPE",
 }
 
 
@@ -339,7 +351,7 @@ class Lexer:
                     self.file,
                     self.line,
                     self.column,
-                    "underscores in numeric literals are not supported",
+                    "underscores in integer literals are not supported",
                     "write the digits without '_'",
                 )
             elif ch == "." and ("0" <= self._peek(1) <= "9"):

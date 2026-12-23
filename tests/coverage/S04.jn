@@ -1,0 +1,13 @@
+fn is_palindrome(s: String) -> bool {
+    let n = len(s)
+    for i in 0..n / 2 {
+        if char_at(s, i) != char_at(s, n - 1 - i) {
+            return false
+        }
+    }
+    return true
+}
+
+fn main() {
+    print(is_palindrome("racecar"))
+}

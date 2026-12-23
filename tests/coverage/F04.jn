@@ -1,0 +1,17 @@
+fn fib_iter(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    let mut a = 0
+    let mut b = 1
+    for i in 2..n + 1 {
+        let next = a + b
+        a = b
+        b = next
+    }
+    return b
+}
+
+fn main() {
+    print(fib_iter(read_int()))
+}

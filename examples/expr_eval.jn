@@ -1,0 +1,226 @@
+enum Token {
+    Num(f64)
+    Plus
+    Minus
+    Star
+    Slash
+    LParen
+    RParen
+    Eof
+}
+
+struct Parser {
+    tokens: [Token]
+    pos: i64
+}
+
+impl Parser {
+    fn peek(self) -> Token {
+        return self.tokens[self.pos]
+    }
+
+    fn advance(mut self) -> Token {
+        let tok = self.tokens[self.pos]
+        self.pos = self.pos + 1
+        return tok
+    }
+
+    fn parse_expr(mut self) -> Result<f64, String> {
+        let mut left = self.parse_term()?
+        while true {
+            let tok = self.peek()
+            let mut is_plus = false
+            let mut is_minus = false
+            match tok {
+                Token.Plus => {
+                    is_plus = true
+                }
+                Token.Minus => {
+                    is_minus = true
+                }
+                _ => {
+                    break
+                }
+            }
+            let consumed = self.advance()
+            let right = self.parse_term()?
+            if is_plus {
+                left = left + right
+            } else if is_minus {
+                left = left - right
+            }
+        }
+        return ok(left)
+    }
+
+    fn parse_term(mut self) -> Result<f64, String> {
+        let mut left = self.parse_unary()?
+        while true {
+            let tok = self.peek()
+            let mut is_star = false
+            let mut is_slash = false
+            match tok {
+                Token.Star => {
+                    is_star = true
+                }
+                Token.Slash => {
+                    is_slash = true
+                }
+                _ => {
+                    break
+                }
+            }
+            let consumed = self.advance()
+            let right = self.parse_unary()?
+            if is_star {
+                left = left * right
+            } else if is_slash {
+                if right == 0.0 {
+                    return err("division by zero")
+                }
+                left = left / right
+            }
+        }
+        return ok(left)
+    }
+
+    fn parse_unary(mut self) -> Result<f64, String> {
+        let tok = self.peek()
+        match tok {
+            Token.Minus => {
+                let consumed = self.advance()
+                let inner = self.parse_unary()?
+                return ok(-inner)
+            }
+            _ => {
+                return self.parse_primary()
+            }
+        }
+        return err("unreachable")
+    }
+
+    fn parse_primary(mut self) -> Result<f64, String> {
+        let tok = self.peek()
+        match tok {
+            Token.Num(v) => {
+                let consumed = self.advance()
+                return ok(v)
+            }
+            Token.LParen => {
+                let open_tok = self.advance()
+                let inner = self.parse_expr()?
+                match self.peek() {
+                    Token.RParen => {
+                        let close_tok = self.advance()
+                        return ok(inner)
+                    }
+                    _ => {
+                        return err("mismatched parentheses: expected ')'")
+                    }
+                }
+            }
+            _ => {
+                return err("expected number or '('")
+            }
+        }
+        return err("unreachable")
+    }
+}
+
+fn tokenize(input: String) -> Result<[Token], String> {
+    let mut tokens: [Token] = []
+    let mut i = 0
+    let n = len(input)
+    while i < n {
+        let ch = char_at(input, i)
+        if ch == ' ' or ch == '\t' {
+            i = i + 1
+            continue
+        }
+        if ch == '+' {
+            push(tokens, Token.Plus)
+            i = i + 1
+        } else if ch == '-' {
+            push(tokens, Token.Minus)
+            i = i + 1
+        } else if ch == '*' {
+            push(tokens, Token.Star)
+            i = i + 1
+        } else if ch == '/' {
+            push(tokens, Token.Slash)
+            i = i + 1
+        } else if ch == '(' {
+            push(tokens, Token.LParen)
+            i = i + 1
+        } else if ch == ')' {
+            push(tokens, Token.RParen)
+            i = i + 1
+        } else if is_digit(ch) or ch == '.' {
+            let mut val = 0.0
+            let mut seen_dot = false
+            let mut frac = 0.1
+            while i < n {
+                let d = char_at(input, i)
+                if is_digit(d) {
+                    let digit = to_f64(char_to_i64(d) - char_to_i64('0'))
+                    if not seen_dot {
+                        val = val * 10.0 + digit
+                    } else {
+                        val = val + digit * frac
+                        frac = frac * 0.1
+                    }
+                    i = i + 1
+                } else if d == '.' {
+                    if seen_dot {
+                        return err("invalid number: multiple decimal points")
+                    }
+                    seen_dot = true
+                    i = i + 1
+                } else {
+                    break
+                }
+            }
+            push(tokens, Token.Num(val))
+        } else {
+            return err("unexpected character '{ch}'")
+        }
+    }
+    push(tokens, Token.Eof)
+    return ok(tokens)
+}
+
+fn eval_expression(input: String) -> Result<f64, String> {
+    let toks = tokenize(input)?
+    let mut p = Parser { tokens: toks, pos: 0 }
+    let value = p.parse_expr()?
+    match p.peek() {
+        Token.Eof => {
+            return ok(value)
+        }
+        _ => {
+            return err("unexpected trailing token")
+        }
+    }
+    return err("unreachable")
+}
+
+fn show(expr: String) {
+    match eval_expression(expr) {
+        ok(v) => {
+            print("{expr} = {v}")
+        }
+        err(e) => {
+            print("{expr} -> error: {e}")
+        }
+    }
+}
+
+fn main() {
+    show("2 + 3 * 4")
+    show("(2 + 3) * 4")
+    show("-1.5 + 4.5 * 2")
+    show("10 / (2 + 3)")
+    show("10 / 0")
+    show("(1 + 2")
+    show("1 + $")
+}

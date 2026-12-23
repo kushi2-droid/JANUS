@@ -1,0 +1,18 @@
+fn safe_div(a: i64, b: i64) -> Result<i64, String> {
+    if b == 0 {
+        return err("division by zero")
+    }
+    return ok(a / b)
+}
+
+fn chain(a: i64, b: i64, c: i64) -> Result<i64, String> {
+    let first = safe_div(a, b)?
+    return safe_div(first, c)
+}
+
+fn main() {
+    match chain(100, 5, 0) {
+        ok(v) => print(v)
+        err(e) => print(e)
+    }
+}
