@@ -58,6 +58,7 @@ from compiler.checker import (
     OptionalTypeVal,
     ResultTypeVal,
     TypeChecker,
+    WeakTypeVal,
 )
 from compiler.diagnostics import JanusError
 from compiler.emitter import CEmitter
@@ -148,7 +149,7 @@ def _release_scope(scope: Dict[str, Any]) -> None:
 
 @dataclass
 class _WeakVal:
-    target: _StructVal
+    target: Optional[_StructVal]
 
 
 @dataclass
@@ -420,6 +421,8 @@ class _Runner:
         if isinstance(expr, StringLit):
             return expr.value
         if isinstance(expr, NoneLit):
+            if isinstance(et, WeakTypeVal):
+                return _WeakVal(None)
             return _OptVal(False, None)
         if isinstance(expr, InterpString):
             parts = []
@@ -638,13 +641,13 @@ class _Runner:
                 raise _RuntimeTrap("cannot pop from an empty list")
             return args[0].pop()
         if name == "is_alive":
-            return args[0].target.alive
+            return args[0].target is not None and args[0].target.alive
         if name == "weak_get":
-            if not args[0].target.alive:
+            if args[0].target is None or not args[0].target.alive:
                 raise _RuntimeTrap("weak_get failed: referenced object has been destroyed")
             return args[0].target
         if name == "weak_upgrade":
-            return _OptVal(True, args[0].target) if args[0].target.alive else _OptVal(False, None)
+            return _OptVal(True, args[0].target) if (args[0].target is not None and args[0].target.alive) else _OptVal(False, None)
         if name == "some":
             return _OptVal(True, args[0])
         if name == "is_some":

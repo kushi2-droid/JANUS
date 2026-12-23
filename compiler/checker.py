@@ -595,8 +595,8 @@ class TypeChecker:
     def _check_expr_with_expected(self, expr: Expr, expected: Optional[TypeVal]) -> TypeVal:
         if expected is not None:
             if isinstance(expr, NoneLit):
-                if not isinstance(expected, OptionalTypeVal):
-                    raise JanusError(expr.file, expr.line, expr.column, f"'none' requires optional type 'T?', found '{expected}'")
+                if not isinstance(expected, (OptionalTypeVal, WeakTypeVal)):
+                    raise JanusError(expr.file, expr.line, expr.column, f"'none' requires optional type 'T?' or 'weak T', found '{expected}'")
                 self.expr_types[id(expr)] = expected
                 return expected
             if isinstance(expr, ListLit) and not expr.elements and isinstance(expected, ListTypeVal):
@@ -906,6 +906,14 @@ class TypeChecker:
                     raise JanusError(el.file, el.line, el.column, f"list element type mismatch: expected '{first_t}', found '{et}'")
             return ListTypeVal(first_t)
         if isinstance(expr, StructLit):
+            if expr.type_args:
+                raise JanusError(
+                    expr.file,
+                    expr.line,
+                    expr.column,
+                    f"struct '{expr.name}' does not take type arguments",
+                    "remove '<...>' or declare type parameters on the struct",
+                )
             if expr.name not in self.structs:
                 raise JanusError(expr.file, expr.line, expr.column, f"unknown struct '{expr.name}'")
             info = self.structs[expr.name]

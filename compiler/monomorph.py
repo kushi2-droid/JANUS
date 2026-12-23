@@ -53,6 +53,8 @@ from compiler.ast_nodes import (
     WhileStmt,
 )
 
+from compiler.diagnostics import JanusError
+
 BUILTIN_GENERIC_TYPES = {"Result", "Map", "Set"}
 
 
@@ -185,7 +187,31 @@ def monomorphize(program: Program) -> Program:
         if isinstance(e, ListLit):
             return replace(e, elements=[rewrite_expr(el, env) for el in e.elements])
         if isinstance(e, StructLit):
-            return replace(e, fields=[(fn, rewrite_expr(fv, env)) for fn, fv in e.fields])
+            new_fields = [(fn, rewrite_expr(fv, env)) for fn, fv in e.fields]
+            if e.type_args:
+                new_targs: List[TypeNode] = [subst_type(ta, env) for ta in e.type_args]  # type: ignore[misc]
+                if e.name not in generic_structs:
+                    raise JanusError(
+                        e.file,
+                        e.line,
+                        e.column,
+                        f"struct '{e.name}' does not take type arguments",
+                        "remove '<...>' or declare type parameters on the struct",
+                    )
+                decl = generic_structs[e.name]
+                if len(new_targs) != len(decl.type_params):
+                    raise JanusError(
+                        e.file,
+                        e.line,
+                        e.column,
+                        f"struct '{e.name}' expects {len(decl.type_params)} type argument(s), found {len(new_targs)}",
+                    )
+                mangled = _mangle_name(e.name, new_targs)
+                if mangled not in seen_struct_keys:
+                    seen_struct_keys.add(mangled)
+                    pending_structs.append((e.name, new_targs))
+                return StructLit(name=mangled, fields=new_fields, file=e.file, line=e.line, column=e.column, type_args=[])
+            return replace(e, fields=new_fields)
         if isinstance(e, MatchExpr):
             new_arms: List[MatchArm] = []
             for arm in e.arms:

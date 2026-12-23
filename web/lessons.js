@@ -177,10 +177,10 @@ window.JANUS_LESSONS = [
     title: "Generics",
     file: "./examples/12_generics.jn",
     body: [
-      "Generic functions accept type parameters in `<T>`. The compiler duplicates and specializes each concrete type at compile time (monomorphization), so there is no runtime boxing.",
-      "Pass explicit type arguments when calling a generic function, such as `pick_first<i64>` or `wrap_in_list<f64>`. Generic struct declarations parse, but constructing `Box<T> { ... }` literals and generic interfaces are not supported by the compiler yet."
+      "Functions, structs, and enums accept type parameters in `<T>`. The compiler duplicates and specializes each concrete type at compile time (monomorphization), so there is no runtime boxing.",
+      "Pass explicit type arguments such as `Reading<f64> { ... }` and `pick_first<String>(...)`. Generic interfaces and generic `impl<T>` blocks are not supported yet."
     ],
-    tryIt: "Call `wrap_in_list<String>(\"open\")` and print the first element."
+    tryIt: "Add a `Reading<i64>` for a counter and print its label and value."
   },
   {
     id: "13_closures",
@@ -198,9 +198,9 @@ window.JANUS_LESSONS = [
     file: "./examples/14_memory_and_weak_refs.jn",
     body: [
       "Strings, lists, maps, sets, structs, enums, interfaces, and closure environments use automatic reference counting (ARC). Dropping a value destroys its payload at zero strong references and frees its header once weak references also reach zero. Dropping deep chains uses a non-recursive worklist so long lists do not overflow the C stack.",
-      "To avoid reference cycles, mark back-links with `weak`. A `weak` field must be initialized with an existing struct instance (not `none`). Check it with `is_alive(w)`, convert safely with `weak_upgrade(w) -> T?`, or call `weak_get(w)` (which stops the program if the target is already gone)."
+      "To avoid reference cycles, mark back-links with `weak`. A `weak` field can start as `none` or reference an existing struct. Check it with `is_alive(w)`, convert safely with `weak_upgrade(w) -> T?`, or call `weak_get(w)` (which stops the program if the target is missing or already gone)."
     ],
-    note: "Current limits: JANUS is single-threaded with no manual allocators, imports, file I/O, or networking yet. Live keyboard functions (`term_init`, `read_key`) only work in a local terminal, not in this browser playground. Expression nesting is capped at 64 levels.",
-    tryIt: "Replace `weak_upgrade(w)` with `weak_get(w).name` inside `show_parent` and run it to see the runtime error on `detached`."
+    note: "Current limits: JANUS is single-threaded with no manual allocators, imports, file I/O, or networking yet. Live keyboard functions (`term_init`, `read_key`) only work in a local terminal, not in this browser playground. Expression, block, and type nesting are capped at 64 levels.",
+    tryIt: "Replace `weak_upgrade(w)` with `weak_get(w).name` inside `show_parent` and run it to see the runtime error on `cleared`."
   }
 ];

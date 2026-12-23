@@ -1,15 +1,17 @@
+struct Reading<T> {
+    label: String
+    value: T
+}
+
 fn pick_first<T>(a: T, b: T) -> T {
     return a
 }
 
-fn wrap_in_list<T>(item: T) -> [T] {
-    return [item]
-}
-
 fn main() {
+    let temp = Reading<f64> { label: "roof", value: 19.5 }
+    let status = Reading<String> { label: "door", value: "closed" }
+    print("{temp.label}: {temp.value}")
+    print("{status.label}: {status.value}")
     print(pick_first<i64>(10, 20))
     print(pick_first<String>("north", "south"))
-
-    let readings = wrap_in_list<f64>(19.5)
-    print("readings[0]: {readings[0]}")
 }

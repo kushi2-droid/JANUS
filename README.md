@@ -60,20 +60,19 @@ On Windows, replace `python3` with `python`.
 
 - **Types:** `i64` (checked overflow and division by zero), `f64` (decimal point required, IEEE-754 division), `char`, `bool`, `String` (UTF-8 with `{expr}` interpolation), lists `[T]`, `Map<K, V>`, and `Set<T>`.
 - **Control flow:** `if` / `else if` / `else` (`} else {` on the same line), `and` / `or` / `not`, `while`, `for i in start..end`, `for item in list`, `break`, and `continue`.
-- **Functions and abstraction:** top-level forward calls and recursion, `struct` (comma-separated in literals, one field per line in declarations), recursive `enum` with exhaustive `match`, `T?` optionals, `Result<T, E>` with postfix `?`, `impl` methods (`self` / `mut self`), `interface` dynamic dispatch, generic functions (`fn f<T>`), and closures (`|x: i64| x * 2`).
-- **Memory:** single-threaded automatic reference counting (ARC) with `weak` references (`is_alive`, `weak_upgrade`, `weak_get`) and a non-recursive worklist drop so long chains do not overflow the C stack.
+- **Functions and abstraction:** top-level forward calls and recursion, `struct` (comma-separated in literals, one field per line in declarations), recursive `enum` with exhaustive `match`, `T?` optionals, `Result<T, E>` with postfix `?`, `impl` methods (`self` / `mut self`), `interface` dynamic dispatch, generic functions and struct literals (`fn f<T>`, `Box<T> { ... }`), and closures (`|x: i64| x * 2`).
+- **Memory:** single-threaded automatic reference counting (ARC) with `weak` references (`none`, `is_alive`, `weak_upgrade`, `weak_get`) and a non-recursive worklist drop so long chains do not overflow the C stack.
 - **Diagnostics:** compile errors report `file:line:col`, the problem, and a suggested fix when clear. Generated C uses disjoint prefixes (`jn_u_*`, `jn_uf_*`, `jn_um_*`, `jn_ut_*`, `jn_tmp_*`) to avoid collisions with C keywords, temporaries, or the runtime.
 
-Current test status: **49/49** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **17/100** frozen coverage tasks implemented and passing with leak checking enabled.
+Current test status: **56/56** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **17/100** frozen coverage tasks implemented and passing with leak checking enabled.
 
 ## Current limits
 
-- No imports, multi-file modules, file I/O, CSV/JSON stdlib, or CLI argument helpers yet (planned for v0.4).
+- No imports, multi-file modules, file I/O, CSV/JSON stdlib, or CLI argument helpers yet (planned for v0.4; draft spec in `docs/JANUS_SPEC_V0_4.md`).
 - No C interop or 2D game library yet (planned for v0.5).
 - No threads, networking, manual allocators, or `unsafe` blocks.
-- Generic struct declarations parse, but constructing `Box<T> { ... }` literals and generic interfaces are not supported yet.
-- `weak` fields must be initialized with an existing struct instance, not `none`.
-- Variable shadowing within the same function is forbidden, integer literals are decimal only (no underscores or `0x` hex), and expression nesting is capped at 64 levels.
+- Generic interfaces and generic `impl<T>` method blocks are not supported yet.
+- Variable shadowing within the same function is forbidden, integer literals are decimal only (no underscores or `0x` hex), and expression/block/type nesting is capped at 64 levels.
 - In the browser Playground, live terminal functions (`term_init`, `term_restore`, `read_key`) do not work; run `games/snake.jn` locally instead.
 
 ## Repository layout

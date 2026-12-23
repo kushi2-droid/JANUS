@@ -1,30 +1,29 @@
-struct Parent {
+struct Node {
     name: String
+    weak parent: Node
 }
 
-struct Child {
-    label: String
-    weak parent: Parent
-}
-
-fn show_parent(w: weak Parent) {
-    print("parent alive: {is_alive(w)}")
+fn show_parent(label: String, w: weak Node) {
+    print("{label} alive: {is_alive(w)}")
     match weak_upgrade(w) {
-        some(p) => print("parent name: {p.name}")
-        none => print("parent name: gone")
+        some(p) => print("{label} parent: {p.name}")
+        none => print("{label} parent: none")
     }
 }
 
-fn make_dangling() -> Child {
-    let temp = Parent { name: "temp" }
-    return Child { label: "orphan", parent: temp }
+fn make_orphan() -> Node {
+    let temp = Node { name: "temp", parent: none }
+    return Node { name: "orphan", parent: temp }
 }
 
 fn main() {
-    let root = Parent { name: "root" }
-    let leaf = Child { label: "leaf", parent: root }
-    show_parent(leaf.parent)
+    let root = Node { name: "root", parent: none }
+    let mut leaf = Node { name: "leaf", parent: root }
+    show_parent("leaf", leaf.parent)
 
-    let detached = make_dangling()
-    show_parent(detached.parent)
+    leaf.parent = none
+    show_parent("cleared", leaf.parent)
+
+    let orphan = make_orphan()
+    show_parent("orphan", orphan.parent)
 }

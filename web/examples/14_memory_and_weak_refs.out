@@ -1,4 +1,6 @@
-parent alive: true
-parent name: root
-parent alive: false
-parent name: gone
+leaf alive: true
+leaf parent: root
+cleared alive: false
+cleared parent: none
+orphan alive: false
+orphan parent: none

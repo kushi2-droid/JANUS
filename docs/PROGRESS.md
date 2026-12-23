@@ -2,10 +2,11 @@
 
 ## Current Status
 
-- **Phase:** v0.3 complete (tagged `v0.3`)
-- **Active Milestone:** Ready for v0.4 spec approval (imports, multi-file, stdlib, files, CSV, JSON, time, CLI args)
+- **Phase:** v0.3 complete + post-v0.3 upgrades (generic struct literals, `weak none`, bug-fix pass)
+- **Active Milestone:** `docs/JANUS_SPEC_V0_4.md` drafted — awaiting owner approval on `V4-OQ-1`..`V4-OQ-9`
 - **Coverage Score:** 17 / 100 automated (`janus coverage` runs with leak checking enabled)
 - **Latest Tag:** `v0.3` (preceded by `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
+- **Live Playground:** `https://kushi2-droid.github.io/JANUS/` (auto-deployed from `main` after `scripts/verify_web_examples.py` passes on Linux GCC)
 
 ## Completed in Pre-v0.1 Setup
 
@@ -83,11 +84,23 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 | 5 | Stored declared closure signatures in `CheckResult.closure_call_types` and coerced arguments at closure call sites in `compiler/emitter.py` | `d7347c5` | `test_bug5_closure_argument_coercion` | Fixed (`i64 -> i64?`, `Tag -> Label`) |
 | 6 | Separated C symbol namespaces: runtime `jn_*`, temps/helpers `jn_tmp_*` / `jn_opt_*` / etc., user vars/fields `jn_u_*`, user free fns `jn_uf_*`, user methods `jn_um_*`, user types `jn_ut_*` | `a8fef69` | `test_bug6_no_name_collisions_with_temps_or_runtime` | Fixed |
 | 7 | Escaped `?` as `\?` in `_c_string_literal` in `compiler/emitter.py` to prevent C11 trigraph conversion under `-Werror=trigraphs` | `ea2b30e` | `test_bug7_trigraph_question_mark_escaped` | Fixed |
-| 8 | Added `MAX_EXPR_DEPTH = 64` guard in `Parser._parse_expr` (`compiler/parser.py`) to report a `JanusError` diagnostic instead of Python `RecursionError` | *(this commit)* | `test_bug8_deeply_nested_parentheses_report_diagnostic` | Fixed |
+| 8 | Added `MAX_EXPR_DEPTH = 64` guard in `Parser._parse_expr` (`compiler/parser.py`) to report a `JanusError` diagnostic instead of Python `RecursionError` | `c5bd4d2` | `test_bug8_deeply_nested_parentheses_report_diagnostic` | Fixed |
+| 9 | Fixed wildcard-only `match` (`match x { _ => 99 }`) emitting `else {` with no `if` and unused `jn_tmp_0` under `-Werror=unused-variable` in `compiler/emitter.py` | `c60cb15` | `test_wildcard_only_match_compiles_and_runs` | Fixed |
+| 10 | Added `MAX_BLOCK_DEPTH = 64` and `MAX_TYPE_DEPTH = 64` guards in `compiler/parser.py` so deep blocks and types report `JanusError` instead of `RecursionError` | `c60cb15` | `test_deeply_nested_blocks_report_diagnostic`, `test_deeply_nested_types_report_diagnostic` | Fixed |
+| 11 | Guarded `b->len == SIZE_MAX` before `SIZE_MAX - b->len - 1U` in `runtime/jn_string.c` | `c60cb15` | Code audit + full runtime suite | Fixed |
+
+## Post-v0.3 Compiler Upgrades
+
+| Upgrade | Summary | Tests | Status |
+| --- | --- | --- | --- |
+| Generic struct literals | Added `type_args` on `StructLit`, balanced `<...>{` parsing in `compiler/parser.py`, monomorphization in `compiler/monomorph.py`, and leftover `type_args` check in `compiler/checker.py` so `Box<i64> { value: 42 }`, `Pair<A, B> { ... }`, and `wrap<T>` work with zero leaks | `tests/test_v03_upgrades.py` (passing + failing) | Done |
+| `weak` `none` support | Allowed `none` for `WeakTypeVal` in `compiler/checker.py`, emitted `NULL` in `compiler/emitter.py`, and handled `_WeakVal(None)` in `web/runner.py` (`is_alive` -> `false`, `weak_upgrade` -> `none`, `weak_get` traps cleanly) | `tests/test_v03_upgrades.py` (passing + failing) | Done |
+| v0.4 Spec Draft | Wrote `docs/JANUS_SPEC_V0_4.md` covering imports, multi-file, `stdlib` (`strings`, `collections`, `math`, `files`, `csv`, `json`, `time`, `args`), and `examples/todo.jn` with open questions `V4-OQ-1`..`V4-OQ-9` | Pending approval | Draft |
 
 ## Known Bugs & Open Items
 
-- **Linux runtime compile verification:** WSL is not installed on this Windows host, so `runtime/jn_term.c`'s `#else` POSIX branch (`_POSIX_C_SOURCE 200809L`) was verified structurally by test rather than compiled on Linux GCC/Clang.
-- **Deep non-expression nesting:** Statement blocks (`{ { ... } }`) and deeply nested generic type expressions do not yet have a depth cap matching `MAX_EXPR_DEPTH`.
-- **v0.1/v0.2/v0.3 test suite:** **49 / 49** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks.
+- **v0.4 spec approval:** Waiting on owner answers to `V4-OQ-1` through `V4-OQ-9` in `docs/JANUS_SPEC_V0_4.md`.
+- **Generic `impl<T>` & generic interfaces:** Not implemented yet (tracked in `V4-OQ-3`).
+- **Linux runtime compile verification:** `runtime/jn_term.c` now compiles cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror`) on every push to `main`.
+- **Test suite:** **56 / 56** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified.
 - **Note:** `tests/test_emitter.py` was updated in `a8fef69` to assert `jn_u_int` (matching the new collision-free user prefix `jn_u_`).

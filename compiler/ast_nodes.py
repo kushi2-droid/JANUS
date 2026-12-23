@@ -178,6 +178,7 @@ class StructLit:
     file: str
     line: int
     column: int
+    type_args: List[TypeNode] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

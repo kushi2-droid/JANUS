@@ -826,8 +826,8 @@ class Parser:
                 break
         return expr
 
-    def _looks_like_generic_call(self) -> bool:
-        """Distinguish 'f<T>(...)' from comparison 'x < y' using balanced '<...>' lookahead."""
+    def _looks_like_generic_args(self, follow_kinds: Tuple[str, ...]) -> bool:
+        """Distinguish 'f<T>(...)' / 'Box<T> {...}' from comparison 'x < y'."""
         if self._current().kind != "LT":
             return False
         depth = 0
@@ -839,11 +839,14 @@ class Parser:
             elif k == "GT":
                 depth -= 1
                 if depth == 0:
-                    return i + 1 < len(self.tokens) and self.tokens[i + 1].kind == "LPAREN"
+                    return i + 1 < len(self.tokens) and self.tokens[i + 1].kind in follow_kinds
             elif k in ("NEWLINE", "EOF", "EQEQ", "NEQ", "LTE", "GTE", "PLUS", "MINUS", "STAR", "SLASH", "PERCENT", "RBRACE", "RPAREN"):
                 return False
             i += 1
         return False
+
+    def _looks_like_generic_call(self) -> bool:
+        return self._looks_like_generic_args(("LPAREN",))
 
     def _parse_arg_list(self) -> List[Expr]:
         self._expect("LPAREN", "expected '(' to start call arguments")
@@ -924,6 +927,9 @@ class Parser:
                 targs = self._parse_type_args()
                 args = self._parse_arg_list()
                 return GenericCall(name=tok.value, type_args=targs, args=args, file=tok.file, line=tok.line, column=tok.column)
+            if self.allow_struct_lit and self._looks_like_generic_args(("LBRACE",)):
+                targs = self._parse_type_args()
+                return self._parse_struct_lit(tok, type_args=targs)
             if self._current().kind == "LPAREN":
                 args = self._parse_arg_list()
                 return Call(name=tok.value, args=args, file=tok.file, line=tok.line, column=tok.column)
@@ -989,7 +995,7 @@ class Parser:
             self.delim_depth -= 1
         return ListLit(elements=elements, file=lbracket.file, line=lbracket.line, column=lbracket.column)
 
-    def _parse_struct_lit(self, name_tok: Token) -> StructLit:
+    def _parse_struct_lit(self, name_tok: Token, type_args: Optional[List[TypeNode]] = None) -> StructLit:
         self._expect("LBRACE", f"expected '{{' to start '{name_tok.value}' struct literal")
         fields: List[Tuple[str, Expr]] = []
         self.delim_depth += 1
@@ -1012,4 +1018,11 @@ class Parser:
             self._expect("RBRACE", "expected '}' to close struct literal", "add a matching '}'")
         finally:
             self.delim_depth -= 1
-        return StructLit(name=name_tok.value, fields=fields, file=name_tok.file, line=name_tok.line, column=name_tok.column)
+        return StructLit(
+            name=name_tok.value,
+            fields=fields,
+            file=name_tok.file,
+            line=name_tok.line,
+            column=name_tok.column,
+            type_args=list(type_args) if type_args else [],
+        )

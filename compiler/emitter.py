@@ -813,6 +813,8 @@ class CEmitter:
         if isinstance(expr, BoolLit):
             return "true" if expr.value else "false"
         if isinstance(expr, NoneLit):
+            if isinstance(expr_t, WeakTypeVal):
+                return "NULL"
             w = self._c_type(expr_t)
             tmp = self._fresh_tmp()
             self._emit_line(indent, f"{w} {tmp} = {{ .has_value = false }};")
