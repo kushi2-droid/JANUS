@@ -2,8 +2,8 @@
 
 ## Current Status
 
-- **Phase:** v0.2 spec draft (awaiting owner approval before coding v0.2)
-- **Active Milestone:** Approve `docs/JANUS_SPEC_V0_2.md` & `docs/MEMORY_MODEL.md` (V2-OQ-1 through V2-OQ-10)
+- **Phase:** v0.2 implementation (spec & memory model locked)
+- **Active Milestone:** v0.2 — Terminal Snake plays cleanly, leak tests clean, `janus coverage` reports score
 - **Coverage Score:** 0 / 100 automated (`janus coverage` harness not built yet; frozen list in `tests/coverage/COVERAGE_TASKS.md`)
 - **Latest Tag:** `v0.1` (`bbbdf67`), pushed to `https://github.com/kushi2-droid/JANUS`
 
@@ -48,7 +48,7 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 
 | Task | Scope | Passing Test | Failing Test | Status |
 | --- | --- | --- | --- | --- |
-| v0.2-01 | ARC & weak-ref C11 runtime (`runtime/jn_arc.h`, `runtime/jn_arc.c`) + allocation/free counters | Retain/release, weak upgrade while alive, destroy at strong=0, free header at strong=0 & weak=0, `live_allocs == 0` | Upgrading dead weak ref returns `NULL`; parent/child strong-weak cycle leaves `live_allocs == 0` (no double drop) | Pending |
+| v0.2-01 | ARC & weak-ref C11 runtime (`runtime/jn_arc.h`, `runtime/jn_arc.c`) + allocation/free counters | Retain/release, weak upgrade while alive, destroy at strong=0, free header at strong=0 & weak=0, `live_allocs == 0` | Upgrading dead weak ref returns `NULL`; parent/child strong-weak cycle leaves `live_allocs == 0` (no double drop) | Done |
 | v0.2-02 | ARC-managed `String` runtime (create, concat, len, eq, format `i64`/`bool`) | String creation, concat, equality, `len`, formatting, zero leaks | Null/invalid UTF-8 edge handled cleanly; repeated concat leaves `live_allocs == 0` | Pending |
 | v0.2-03 | ARC-managed lists `[T]` runtime (checked index read/write, `push`, `pop`, `len`, drop callback) | Dynamic growth, push/pop, read/write, nested element release, zero leaks | Out-of-bounds index and `pop` on empty list trap with stderr message and exit code `1` | Pending |
 | v0.2-04 | Terminal input & timing runtime (`term_init`/`term_restore`, `read_key`, `sleep_ms`, `clear_screen`, `print_at`) | Compiles cleanly with `-std=c11 -Wall -Wextra -Werror`; `sleep_ms(0)` and `print_at` run cleanly | `sleep_ms(-1)` and negative coordinates trap cleanly | Pending |

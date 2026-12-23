@@ -1,6 +1,6 @@
 # JANUS Memory Model — v0.2 (Draft)
 
-Status: **Draft — awaiting owner approval before coding v0.2.**
+Status: **Approved — locked for v0.2.**
 
 This document specifies the **automatic reference counting (ARC)** and **weak reference** model for JANUS v0.2, matching the Memory Rules in `SKILL.md`.
 
