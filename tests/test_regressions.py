@@ -91,6 +91,24 @@ fn main() {
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines(), ["no", "none", "no", "no", "no", "no"])
 
+    def test_bug3_non_recursive_drop_million_nodes(self) -> None:
+        src = """
+struct Node {
+    next: Node?
+}
+
+fn main() {
+    let mut head: Node? = none
+    for i in 0..1000000 {
+        head = Node { next: head }
+    }
+    print("built")
+}
+"""
+        res = _run_jn(src, check_leaks=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.strip(), "built")
+
 
 if __name__ == "__main__":
     unittest.main()
