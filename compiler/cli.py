@@ -13,6 +13,7 @@ from compiler.coverage import format_coverage_report, run_coverage
 from compiler.diagnostics import JanusError, format_cli_error
 from compiler.emitter import CEmitter
 from compiler.lexer import Lexer
+from compiler.modules import load_program
 from compiler.monomorph import monomorphize
 from compiler.parser import Parser
 
@@ -25,6 +26,7 @@ RUNTIME_SOURCES = [
     RUNTIME_DIR / "jn_list.c",
     RUNTIME_DIR / "jn_map.c",
     RUNTIME_DIR / "jn_term.c",
+    RUNTIME_DIR / "jn_fs.c",
 ]
 
 
@@ -43,9 +45,8 @@ def find_c_compiler() -> str:
 
 
 def compile_to_c(source: str, file_label: str) -> str:
-    """Run lexer -> parser -> monomorphize -> type checker -> C11 emitter."""
-    tokens = Lexer(source, file_label).tokenize()
-    program = Parser(tokens).parse()
+    """Run module loader -> monomorphize -> type checker -> C11 emitter."""
+    program = load_program(file_label, entry_source=source)
     program = monomorphize(program)
     checked = TypeChecker().check(program)
     return CEmitter(checked).emit(program)
@@ -102,6 +103,8 @@ def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) 
             "-o",
             str(output_exe),
         ]
+        if os.name != "nt":
+            cmd.append("-lm")
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0:
             raise RuntimeError(
@@ -114,10 +117,10 @@ def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) 
 
 def _print_usage(stream) -> None:
     stream.write(
-        "usage: python -m compiler.cli <command> <file.jn> [-o <output>]\n"
+        "usage: python -m compiler.cli <command> <file.jn> [-o <output>] [-- <args...>]\n"
         "commands:\n"
         "  build <file.jn> [-o <output>]   compile to a native executable\n"
-        "  run   <file.jn>                 compile and run immediately\n"
+        "  run   <file.jn> [-- <args...>]  compile and run immediately\n"
         "  coverage                        run frozen coverage tasks and print score\n"
     )
 
@@ -155,6 +158,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     output_override: Optional[Path] = None
+    extra_args: List[str] = []
     if command == "build" and len(args) > 2:
         if len(args) == 4 and args[2] == "-o":
             output_override = Path(args[3])
@@ -168,14 +172,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             return 1
     elif command == "run" and len(args) > 2:
-        sys.stderr.write(
-            format_cli_error(
-                "unexpected extra arguments for 'run'",
-                "use: run <file.jn>",
+        if args[2] == "--":
+            extra_args = args[3:]
+        else:
+            sys.stderr.write(
+                format_cli_error(
+                    "unexpected extra arguments for 'run'",
+                    "use: run <file.jn> [-- <args...>]",
+                )
+                + "\n"
             )
-            + "\n"
-        )
-        return 1
+            return 1
 
     try:
         source_path = _validate_source_path(args[1])
@@ -219,7 +226,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             exe_name = "janus_run.exe" if os.name == "nt" else "janus_run"
             exe_path = Path(tmp) / exe_name
             _compile_c_to_exe(c_code, exe_path)
-            proc = subprocess.run([str(exe_path)])
+            proc = subprocess.run([str(exe_path), *extra_args])
             return proc.returncode
     except RuntimeError as exc:
         sys.stderr.write(str(exc) + "\n")

@@ -527,10 +527,12 @@ class CEmitter:
             '#include "jn_list.h"',
             '#include "jn_map.h"',
             '#include "jn_term.h"',
+            '#include "jn_fs.h"',
             "",
         ]
         main_lines = [
-            "int main(void) {",
+            "int main(int argc, char **argv) {",
+            "    jn_set_cli_args(argc, argv);",
             "    jn_runtime_init();",
             "    jn_uf_main();",
             "    return 0;",
@@ -1584,6 +1586,94 @@ class CEmitter:
             self._emit_line(indent, f"jn_print_at({tx}, {ty}, {tt});")
             self._emit_line(indent, f"jn_arc_release((JnHeader *){tt});")
             return ""
+        # v0.4 OS I/O, args, time, and math primitives.
+        if name == "file_exists":
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{t0} = {self._emit_expr(args[0], indent)};")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"bool {res} = jn_file_exists({t0});")
+            self._emit_line(indent, f"jn_arc_release((JnHeader *){t0});")
+            return res
+        if name == "read_file":
+            assert isinstance(expr_t, ResultTypeVal)
+            w = self._ensure_res(expr_t)
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{t0} = {self._emit_expr(args[0], indent)};")
+            ok_v = self._fresh_tmp()
+            err_v = self._fresh_tmp()
+            flag = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{ok_v} = NULL;")
+            self._emit_line(indent, f"JnString *{err_v} = NULL;")
+            self._emit_line(indent, f"bool {flag} = jn_fs_read_file({t0}, &{ok_v}, &{err_v});")
+            self._emit_line(indent, f"jn_arc_release((JnHeader *){t0});")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"{w} {res} = {{ .is_ok = {flag}, .ok_val = {ok_v}, .err_val = {err_v} }};")
+            return res
+        if name in ("write_file", "append_file"):
+            assert isinstance(expr_t, ResultTypeVal)
+            w = self._ensure_res(expr_t)
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{t0} = {self._emit_expr(args[0], indent)};")
+            t1 = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{t1} = {self._emit_expr(args[1], indent)};")
+            err_v = self._fresh_tmp()
+            flag = self._fresh_tmp()
+            fn_c = "jn_fs_write_file" if name == "write_file" else "jn_fs_append_file"
+            self._emit_line(indent, f"JnString *{err_v} = NULL;")
+            self._emit_line(indent, f"bool {flag} = {fn_c}({t0}, {t1}, &{err_v});")
+            self._emit_line(indent, f"jn_arc_release((JnHeader *){t0});")
+            self._emit_line(indent, f"jn_arc_release((JnHeader *){t1});")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"{w} {res} = {{ .is_ok = {flag}, .ok_val = {flag}, .err_val = {err_v} }};")
+            return res
+        if name == "read_line":
+            assert isinstance(expr_t, ResultTypeVal)
+            w = self._ensure_res(expr_t)
+            ok_v = self._fresh_tmp()
+            err_v = self._fresh_tmp()
+            flag = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{ok_v} = NULL;")
+            self._emit_line(indent, f"JnString *{err_v} = NULL;")
+            self._emit_line(indent, f"bool {flag} = jn_fs_read_line(&{ok_v}, &{err_v});")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"{w} {res} = {{ .is_ok = {flag}, .ok_val = {ok_v}, .err_val = {err_v} }};")
+            return res
+        if name == "cli_args":
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"JnList *{res} = jn_cli_args();")
+            return res
+        if name in ("now_ms", "monotonic_ms"):
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"int64_t {res} = jn_{name}();")
+            return res
+        if name == "abs_i64":
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"int64_t {t0} = {self._emit_expr(args[0], indent)};")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"int64_t {res} = jn_abs_i64({t0});")
+            return res
+        if name in ("min_i64", "max_i64"):
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"int64_t {t0} = {self._emit_expr(args[0], indent)};")
+            t1 = self._fresh_tmp()
+            self._emit_line(indent, f"int64_t {t1} = {self._emit_expr(args[1], indent)};")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"int64_t {res} = jn_{name}({t0}, {t1});")
+            return res
+        if name in ("sqrt", "floor", "ceil"):
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"double {t0} = {self._emit_expr(args[0], indent)};")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"double {res} = jn_{name}({t0});")
+            return res
+        if name == "pow":
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"double {t0} = {self._emit_expr(args[0], indent)};")
+            t1 = self._fresh_tmp()
+            self._emit_line(indent, f"double {t1} = {self._emit_expr(args[1], indent)};")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"double {res} = jn_pow({t0}, {t1});")
+            return res
 
         # Closure variable call.
         if name not in self.check.functions:

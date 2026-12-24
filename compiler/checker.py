@@ -1382,6 +1382,47 @@ class TypeChecker:
             if self._check_expr(args[0]) != I64 or self._check_expr(args[1]) != I64 or self._check_expr(args[2]) != STRING:
                 raise JanusError(call.file, call.line, call.column, "print_at expects (i64, i64, String)")
             return UNIT
+        # v0.4 OS I/O, args, time, and math primitives.
+        if name == "file_exists":
+            if len(args) != 1 or self._check_expr(args[0]) != STRING:
+                raise JanusError(call.file, call.line, call.column, "file_exists expects 1 'String' argument")
+            return BOOL
+        if name == "read_file":
+            if len(args) != 1 or self._check_expr(args[0]) != STRING:
+                raise JanusError(call.file, call.line, call.column, "read_file expects 1 'String' argument")
+            return ResultTypeVal(STRING, STRING)
+        if name in ("write_file", "append_file"):
+            if len(args) != 2 or self._check_expr(args[0]) != STRING or self._check_expr(args[1]) != STRING:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects (String, String)")
+            return ResultTypeVal(BOOL, STRING)
+        if name == "read_line":
+            if args:
+                raise JanusError(call.file, call.line, call.column, "read_line expects 0 arguments")
+            return ResultTypeVal(STRING, STRING)
+        if name == "cli_args":
+            if args:
+                raise JanusError(call.file, call.line, call.column, "cli_args expects 0 arguments")
+            return ListTypeVal(STRING)
+        if name in ("now_ms", "monotonic_ms"):
+            if args:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects 0 arguments")
+            return I64
+        if name == "abs_i64":
+            if len(args) != 1 or self._check_expr(args[0]) != I64:
+                raise JanusError(call.file, call.line, call.column, "abs_i64 expects 1 'i64' argument")
+            return I64
+        if name in ("min_i64", "max_i64"):
+            if len(args) != 2 or self._check_expr(args[0]) != I64 or self._check_expr(args[1]) != I64:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects (i64, i64)")
+            return I64
+        if name in ("sqrt", "floor", "ceil"):
+            if len(args) != 1 or self._check_expr(args[0]) != F64:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects 1 'f64' argument")
+            return F64
+        if name == "pow":
+            if len(args) != 2 or self._check_expr(args[0]) != F64 or self._check_expr(args[1]) != F64:
+                raise JanusError(call.file, call.line, call.column, "pow expects (f64, f64)")
+            return F64
 
         # Calling a closure stored in a local variable!
         sym = self._lookup(name)

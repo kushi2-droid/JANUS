@@ -8,7 +8,9 @@ methods, interfaces, generics, closures, Map/Set, and step limits).
 
 from dataclasses import dataclass
 import math
+from pathlib import Path
 import random as _py_random
+import time as _py_time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from compiler.ast_nodes import (
@@ -63,6 +65,7 @@ from compiler.checker import (
 from compiler.diagnostics import JanusError
 from compiler.emitter import CEmitter
 from compiler.lexer import Lexer
+from compiler.modules import load_program
 from compiler.monomorph import monomorphize
 from compiler.parser import Parser
 
@@ -239,13 +242,22 @@ def _key_repr(v: Any) -> Any:
 
 
 class _Runner:
-    def __init__(self, program: Program, check: CheckResult, stdin_text: str) -> None:
+    def __init__(
+        self,
+        program: Program,
+        check: CheckResult,
+        stdin_text: str,
+        cli_args: Optional[List[str]] = None,
+        mem_fs: Optional[Dict[str, str]] = None,
+    ) -> None:
         self.program = program
         self.check = check
         self.fn_map: Dict[str, FnDecl] = {f.name: f for f in program.functions}
         self.method_map: Dict[str, FnDecl] = {sig.c_name: decl for decl, sig in check.program_methods}
         self.stdin_lines: List[str] = stdin_text.splitlines()
         self.stdin_pos = 0
+        self.cli_args: List[str] = list(cli_args or [])
+        self.mem_fs: Dict[str, str] = mem_fs if mem_fs is not None else {}
         self.stdout: List[str] = []
         self.steps = 0
         self.scopes: List[Dict[str, Any]] = []
@@ -701,6 +713,48 @@ class _Runner:
                 raise _RuntimeTrap("print_at failed: coordinates cannot be negative")
             self.stdout.append(args[2])
             return None
+        # v0.4 OS I/O (in-memory FS for browser), args, time, and math.
+        if name == "file_exists":
+            return args[0] in self.mem_fs
+        if name == "read_file":
+            path = args[0]
+            if path not in self.mem_fs:
+                return _ResVal(False, f"cannot open file '{path}': No such file or directory")
+            return _ResVal(True, self.mem_fs[path])
+        if name == "write_file":
+            self.mem_fs[args[0]] = args[1]
+            return _ResVal(True, True)
+        if name == "append_file":
+            self.mem_fs[args[0]] = self.mem_fs.get(args[0], "") + args[1]
+            return _ResVal(True, True)
+        if name == "read_line":
+            if self.stdin_pos >= len(self.stdin_lines):
+                return _ResVal(False, "EOF")
+            line = self.stdin_lines[self.stdin_pos]
+            self.stdin_pos += 1
+            return _ResVal(True, line)
+        if name == "cli_args":
+            return list(self.cli_args)
+        if name == "now_ms":
+            return int(_py_time.time() * 1000)
+        if name == "monotonic_ms":
+            return int(_py_time.monotonic() * 1000)
+        if name == "abs_i64":
+            if args[0] == INT64_MIN:
+                raise _RuntimeTrap("integer overflow in abs_i64")
+            return -args[0] if args[0] < 0 else args[0]
+        if name == "min_i64":
+            return args[0] if args[0] < args[1] else args[1]
+        if name == "max_i64":
+            return args[0] if args[0] > args[1] else args[1]
+        if name == "sqrt":
+            return math.sqrt(args[0]) if args[0] >= 0.0 else math.nan
+        if name == "pow":
+            return math.pow(args[0], args[1])
+        if name == "floor":
+            return float(math.floor(args[0])) if math.isfinite(args[0]) else args[0]
+        if name == "ceil":
+            return float(math.ceil(args[0])) if math.isfinite(args[0]) else args[0]
 
         # Closure variable call.
         if name not in self.fn_map:
@@ -727,10 +781,10 @@ class _Runner:
         return self._call_fn(self.fn_map[name], args)
 
 
-def compile_only(source: str, file_label: str = "main.jn") -> Dict[str, Any]:
+def compile_only(source: str, file_label: str = "main.jn", stdlib_dir: Optional[str] = None) -> Dict[str, Any]:
     try:
-        tokens = Lexer(source, file_label).tokenize()
-        program = Parser(tokens).parse()
+        std_path = Path(stdlib_dir) if stdlib_dir else None
+        program = load_program(file_label, entry_source=source, stdlib_dir=std_path)
         program = monomorphize(program)
         checked = TypeChecker().check(program)
         c_code = CEmitter(checked).emit(program)
@@ -739,17 +793,24 @@ def compile_only(source: str, file_label: str = "main.jn") -> Dict[str, Any]:
         return {"ok": False, "stage": "compile", "c_code": "", "stderr": exc.format()}
 
 
-def run_janus(source: str, stdin_text: str = "", file_label: str = "main.jn") -> Dict[str, Any]:
+def run_janus(
+    source: str,
+    stdin_text: str = "",
+    file_label: str = "main.jn",
+    cli_args: Optional[List[str]] = None,
+    mem_fs: Optional[Dict[str, str]] = None,
+    stdlib_dir: Optional[str] = None,
+) -> Dict[str, Any]:
     try:
-        tokens = Lexer(source, file_label).tokenize()
-        program = Parser(tokens).parse()
+        std_path = Path(stdlib_dir) if stdlib_dir else None
+        program = load_program(file_label, entry_source=source, stdlib_dir=std_path)
         program = monomorphize(program)
         checked = TypeChecker().check(program)
         c_code = CEmitter(checked).emit(program)
     except JanusError as exc:
         return {"ok": False, "stage": "compile", "stdout": "", "stderr": exc.format(), "c_code": ""}
 
-    runner = _Runner(program, checked, stdin_text)
+    runner = _Runner(program, checked, stdin_text, cli_args=cli_args, mem_fs=mem_fs)
     try:
         out = runner.run()
         return {"ok": True, "stage": "ok", "stdout": out, "stderr": "", "c_code": c_code}
