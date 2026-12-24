@@ -1,0 +1,21 @@
+// stdlib/files.jn — file I/O wrappers returning Result.
+
+fn read(path: String) -> Result<String, String> {
+    return read_file(path)
+}
+
+fn write(path: String, content: String) -> Result<bool, String> {
+    return write_file(path, content)
+}
+
+fn append(path: String, content: String) -> Result<bool, String> {
+    return append_file(path, content)
+}
+
+fn exists(path: String) -> bool {
+    return file_exists(path)
+}
+
+fn line() -> Result<String, String> {
+    return read_line()
+}

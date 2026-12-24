@@ -1,0 +1,33 @@
+// stdlib/math.jn — math helpers wrapping the C11 runtime.
+
+fn pi() -> f64 {
+    return 3.141592653589793
+}
+
+fn abs_i64_val(x: i64) -> i64 {
+    return abs_i64(x)
+}
+
+fn min_i64_val(a: i64, b: i64) -> i64 {
+    return min_i64(a, b)
+}
+
+fn max_i64_val(a: i64, b: i64) -> i64 {
+    return max_i64(a, b)
+}
+
+fn sqrt_f64(x: f64) -> f64 {
+    return sqrt(x)
+}
+
+fn pow_f64(base: f64, exp: f64) -> f64 {
+    return pow(base, exp)
+}
+
+fn floor_f64(x: f64) -> f64 {
+    return floor(x)
+}
+
+fn ceil_f64(x: f64) -> f64 {
+    return ceil(x)
+}

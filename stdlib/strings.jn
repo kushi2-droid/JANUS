@@ -1,0 +1,252 @@
+// stdlib/strings.jn — pure JANUS string helpers (UTF-8 aware via char_at/len).
+
+fn is_ws(ch: char) -> bool {
+    return ch == ' ' or ch == '\t' or ch == '\r' or ch == '\n'
+}
+
+fn slice_bytes(s: String, start: i64, end_idx: i64) -> String {
+    let mut out = ""
+    let mut i = start
+    let limit = if_end(end_idx, len(s))
+    while i < limit {
+        let ch = char_at(s, i)
+        out = out + "{ch}"
+        i = i + utf8_width(ch)
+    }
+    return out
+}
+
+fn if_end(a: i64, b: i64) -> i64 {
+    if a < b return a
+    return b
+}
+
+fn utf8_width(ch: char) -> i64 {
+    let cp = char_to_i64(ch)
+    if cp <= 127 return 1
+    if cp <= 2047 return 2
+    if cp <= 65535 return 3
+    return 4
+}
+
+fn trim(s: String) -> String {
+    let n = len(s)
+    let mut start = 0
+    while start < n {
+        let ch = char_at(s, start)
+        if not is_ws(ch) break
+        start = start + utf8_width(ch)
+    }
+    let mut end_idx = n
+    let mut last_non_ws = start
+    let mut pos = start
+    while pos < end_idx {
+        let c2 = char_at(s, pos)
+        let w = utf8_width(c2)
+        if not is_ws(c2) {
+            last_non_ws = pos + w
+        }
+        pos = pos + w
+    }
+    return slice_bytes(s, start, last_non_ws)
+}
+
+fn starts_with(s: String, prefix: String) -> bool {
+    let pn = len(prefix)
+    if pn > len(s) return false
+    let mut i = 0
+    while i < pn {
+        let a = char_at(s, i)
+        let b = char_at(prefix, i)
+        if a != b return false
+        i = i + utf8_width(b)
+    }
+    return true
+}
+
+fn ends_with(s: String, suffix: String) -> bool {
+    let sn = len(s)
+    let pn = len(suffix)
+    if pn > sn return false
+    let start = sn - pn
+    let mut i = 0
+    while i < pn {
+        let a = char_at(s, start + i)
+        let b = char_at(suffix, i)
+        if a != b return false
+        i = i + utf8_width(b)
+    }
+    return true
+}
+
+fn find(s: String, needle: String) -> i64 {
+    let sn = len(s)
+    let nn = len(needle)
+    if nn == 0 return 0
+    if nn > sn return -1
+    let mut i = 0
+    while i + nn <= sn {
+        let mut matched = true
+        let mut j = 0
+        while j < nn {
+            let cs = char_at(s, i + j)
+            let cn = char_at(needle, j)
+            if cs != cn {
+                matched = false
+                break
+            }
+            j = j + utf8_width(cn)
+        }
+        if matched return i
+        i = i + utf8_width(char_at(s, i))
+    }
+    return -1
+}
+
+fn split(s: String, sep: String) -> [String] {
+    let mut out: [String] = []
+    let sn = len(s)
+    let pn = len(sep)
+    if pn == 0 {
+        push(out, s)
+        return out
+    }
+    let mut start = 0
+    let mut i = 0
+    while i + pn <= sn {
+        let mut matched = true
+        let mut j = 0
+        while j < pn {
+            let cs = char_at(s, i + j)
+            let cp = char_at(sep, j)
+            if cs != cp {
+                matched = false
+                break
+            }
+            j = j + utf8_width(cp)
+        }
+        if matched {
+            push(out, slice_bytes(s, start, i))
+            i = i + pn
+            start = i
+        } else {
+            i = i + utf8_width(char_at(s, i))
+        }
+    }
+    push(out, slice_bytes(s, start, sn))
+    return out
+}
+
+fn join(parts: [String], sep: String) -> String {
+    let n = len(parts)
+    let mut out = ""
+    for i in 0..n {
+        if i > 0 {
+            out = out + sep
+        }
+        out = out + parts[i]
+    }
+    return out
+}
+
+fn replace_all(s: String, old: String, new_text: String) -> String {
+    if len(old) == 0 return s
+    return join(split(s, old), new_text)
+}
+
+fn to_upper(s: String) -> String {
+    let mut out = ""
+    let mut i = 0
+    let n = len(s)
+    while i < n {
+        let ch = char_at(s, i)
+        let cp = char_to_i64(ch)
+        if cp >= 97 and cp <= 122 {
+            out = out + char_from_ascii(cp - 32)
+        } else {
+            out = out + "{ch}"
+        }
+        i = i + utf8_width(ch)
+    }
+    return out
+}
+
+fn to_lower(s: String) -> String {
+    let mut out = ""
+    let mut i = 0
+    let n = len(s)
+    while i < n {
+        let ch = char_at(s, i)
+        let cp = char_to_i64(ch)
+        if cp >= 65 and cp <= 90 {
+            out = out + char_from_ascii(cp + 32)
+        } else {
+            out = out + "{ch}"
+        }
+        i = i + utf8_width(ch)
+    }
+    return out
+}
+
+fn char_from_ascii(code: i64) -> String {
+    let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    let lower = "abcdefghijklmnopqrstuvwxyz"
+    if code >= 65 and code <= 90 {
+        let c = char_at(upper, code - 65)
+        return "{c}"
+    }
+    if code >= 97 and code <= 122 {
+        let lc = char_at(lower, code - 97)
+        return "{lc}"
+    }
+    return ""
+}
+
+fn reverse(s: String) -> String {
+    let mut chars: [String] = []
+    let mut i = 0
+    let n = len(s)
+    while i < n {
+        let ch = char_at(s, i)
+        push(chars, "{ch}")
+        i = i + utf8_width(ch)
+    }
+    let mut out = ""
+    let mut j = len(chars) - 1
+    while j >= 0 {
+        out = out + chars[j]
+        j = j - 1
+    }
+    return out
+}
+
+fn parse_i64(s: String) -> Result<i64, String> {
+    let t = trim(s)
+    let n = len(t)
+    if n == 0 return err("empty integer string")
+    let mut i = 0
+    let mut neg = false
+    let first = char_at(t, 0)
+    if first == '-' {
+        neg = true
+        i = 1
+    } else if first == '+' {
+        i = 1
+    }
+    if i >= n return err("expected digits in '{t}'")
+    let mut acc = 0
+    while i < n {
+        let ch = char_at(t, i)
+        if not is_digit(ch) return err("invalid integer '{t}'")
+        let d = char_to_i64(ch) - char_to_i64('0')
+        if neg {
+            if acc < (-9223372036854775807 - 1 + d) / 10 return err("integer out of i64 range")
+            acc = acc * 10 - d
+        } else {
+            if acc > (9223372036854775807 - d) / 10 return err("integer out of i64 range")
+            acc = acc * 10 + d
+        }
+        i = i + 1
+    }
+    return ok(acc)
+}

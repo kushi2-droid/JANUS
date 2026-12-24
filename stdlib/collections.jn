@@ -1,0 +1,174 @@
+// stdlib/collections.jn — pure JANUS list helpers and free generic Stack/Queue functions.
+
+fn sort_i64(xs: [i64]) -> [i64] {
+    let mut out: [i64] = []
+    for x in xs {
+        push(out, x)
+    }
+    let n = len(out)
+    for i in 1..n {
+        let key = out[i]
+        let mut j = i - 1
+        while j >= 0 and out[j] > key {
+            out[j + 1] = out[j]
+            j = j - 1
+        }
+        out[j + 1] = key
+    }
+    return out
+}
+
+fn str_less(a: String, b: String) -> bool {
+    let na = len(a)
+    let nb = len(b)
+    let mut limit = na
+    if nb < limit {
+        limit = nb
+    }
+    let mut i = 0
+    while i < limit {
+        let ca = char_to_i64(char_at(a, i))
+        let cb = char_to_i64(char_at(b, i))
+        if ca < cb return true
+        if ca > cb return false
+        i = i + 1
+    }
+    return na < nb
+}
+
+fn sort_strings(xs: [String]) -> [String] {
+    let mut out: [String] = []
+    for x in xs {
+        push(out, x)
+    }
+    let n = len(out)
+    for i in 1..n {
+        let key = out[i]
+        let mut j = i - 1
+        while j >= 0 and str_less(key, out[j]) {
+            out[j + 1] = out[j]
+            j = j - 1
+        }
+        out[j + 1] = key
+    }
+    return out
+}
+
+fn reverse_i64(xs: [i64]) -> [i64] {
+    let mut out: [i64] = []
+    let mut i = len(xs) - 1
+    while i >= 0 {
+        push(out, xs[i])
+        i = i - 1
+    }
+    return out
+}
+
+fn unique_i64(xs: [i64]) -> [i64] {
+    let mut seen: Set<i64> = set_new()
+    let mut out: [i64] = []
+    for x in xs {
+        if not set_has(seen, x) {
+            set_add(seen, x)
+            push(out, x)
+        }
+    }
+    return out
+}
+
+fn filter_i64(xs: [i64], pred: fn(i64) -> bool) -> [i64] {
+    let mut out: [i64] = []
+    for x in xs {
+        if pred(x) {
+            push(out, x)
+        }
+    }
+    return out
+}
+
+fn map_i64(xs: [i64], f: fn(i64) -> i64) -> [i64] {
+    let mut out: [i64] = []
+    for x in xs {
+        push(out, f(x))
+    }
+    return out
+}
+
+// Generic Stack<T> and Queue<T> helpers (free generic functions per V4-OQ-3).
+struct Stack<T> {
+    items: [T]
+}
+
+struct PopResult<T> {
+    value: T?
+    stack: Stack<T>
+}
+
+fn stack_new<T>() -> Stack<T> {
+    let empty: [T] = []
+    return Stack<T> { items: empty }
+}
+
+fn stack_push<T>(s: Stack<T>, val: T) -> Stack<T> {
+    let mut next: [T] = []
+    for item in s.items {
+        push(next, item)
+    }
+    push(next, val)
+    return Stack<T> { items: next }
+}
+
+fn stack_pop<T>(s: Stack<T>) -> PopResult<T> {
+    let n = len(s.items)
+    if n == 0 return PopResult<T> { value: none, stack: s }
+    let mut next: [T] = []
+    for i in 0..(n - 1) {
+        push(next, s.items[i])
+    }
+    return PopResult<T> { value: s.items[n - 1], stack: Stack<T> { items: next } }
+}
+
+fn stack_peek<T>(s: Stack<T>) -> T? {
+    let n = len(s.items)
+    if n == 0 return none
+    return s.items[n - 1]
+}
+
+fn stack_len<T>(s: Stack<T>) -> i64 {
+    return len(s.items)
+}
+
+struct Queue<T> {
+    items: [T]
+    head: i64
+}
+
+struct DequeueResult<T> {
+    value: T?
+    queue: Queue<T>
+}
+
+fn queue_new<T>() -> Queue<T> {
+    let empty: [T] = []
+    return Queue<T> { items: empty, head: 0 }
+}
+
+fn queue_enqueue<T>(q: Queue<T>, val: T) -> Queue<T> {
+    let mut next: [T] = []
+    for i in q.head..len(q.items) {
+        push(next, q.items[i])
+    }
+    push(next, val)
+    return Queue<T> { items: next, head: 0 }
+}
+
+fn queue_dequeue<T>(q: Queue<T>) -> DequeueResult<T> {
+    let n = len(q.items)
+    if q.head >= n return DequeueResult<T> { value: none, queue: q }
+    let val = q.items[q.head]
+    return DequeueResult<T> { value: val, queue: Queue<T> { items: q.items, head: q.head + 1 } }
+}
+
+fn queue_len<T>(q: Queue<T>) -> i64 {
+    return len(q.items) - q.head
+}

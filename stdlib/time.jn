@@ -1,0 +1,9 @@
+// stdlib/time.jn — UTC wall clock and monotonic clock in milliseconds.
+
+fn unix_ms() -> i64 {
+    return now_ms()
+}
+
+fn mono_ms() -> i64 {
+    return monotonic_ms()
+}

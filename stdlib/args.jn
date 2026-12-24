@@ -1,0 +1,15 @@
+// stdlib/args.jn — command-line arguments (excludes argv[0]).
+
+fn all() -> [String] {
+    return cli_args()
+}
+
+fn count() -> i64 {
+    return len(cli_args())
+}
+
+fn get(index: i64) -> String? {
+    let items = cli_args()
+    if index < 0 or index >= len(items) return none
+    return items[index]
+}
