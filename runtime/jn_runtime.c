@@ -227,3 +227,34 @@ int64_t jn_random(int64_t min_val, int64_t max_val) {
     } while (r >= limit);
     return (int64_t)((uint64_t)min_val + (r % range));
 }
+
+int64_t jn_abs_i64(int64_t value) {
+    if (value == INT64_MIN) {
+        jn_runtime_trap("integer overflow in abs_i64");
+    }
+    return value < 0 ? -value : value;
+}
+
+int64_t jn_min_i64(int64_t a, int64_t b) {
+    return a < b ? a : b;
+}
+
+int64_t jn_max_i64(int64_t a, int64_t b) {
+    return a > b ? a : b;
+}
+
+double jn_sqrt(double x) {
+    return sqrt(x);
+}
+
+double jn_pow(double base, double exp) {
+    return pow(base, exp);
+}
+
+double jn_floor(double x) {
+    return floor(x);
+}
+
+double jn_ceil(double x) {
+    return ceil(x);
+}

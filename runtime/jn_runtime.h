@@ -28,4 +28,12 @@ int64_t jn_char_to_i64(uint32_t value);
 int64_t jn_read_int(void);
 int64_t jn_random(int64_t min_val, int64_t max_val);
 
+int64_t jn_abs_i64(int64_t value);
+int64_t jn_min_i64(int64_t a, int64_t b);
+int64_t jn_max_i64(int64_t a, int64_t b);
+double jn_sqrt(double x);
+double jn_pow(double base, double exp);
+double jn_floor(double x);
+double jn_ceil(double x);
+
 #endif /* JN_RUNTIME_H */
