@@ -1,0 +1,218 @@
+// examples/todo.jn — v0.4 milestone: JSON-backed to-do manager.
+// Usage:
+//   python -m compiler.cli run examples/todo.jn -- add "Buy milk"
+//   python -m compiler.cli run examples/todo.jn -- list
+//   python -m compiler.cli run examples/todo.jn -- done 1
+//   python -m compiler.cli run examples/todo.jn -- delete 1
+
+import "args"
+import "files"
+import "json"
+import "strings"
+
+struct Task {
+    id: i64
+    title: String
+    done: bool
+}
+
+fn storage_path() -> String {
+    return "todo.json"
+}
+
+fn task_from_json(node: json.Json) -> Result<Task, String> {
+    match node {
+        json.Json.Obj(obj) => {
+            let mut tid = 0
+            let mut title = ""
+            let mut done = false
+            match map_get(obj, "id") {
+                some(v) => {
+                    match v {
+                        json.Json.Num(n) => {
+                            tid = to_i64(n)
+                        }
+                        _ => {
+                            return err("task id must be a number")
+                        }
+                    }
+                }
+                none => {
+                    return err("task missing 'id'")
+                }
+            }
+            match map_get(obj, "title") {
+                some(v) => {
+                    match v {
+                        json.Json.Str(s) => {
+                            title = s
+                        }
+                        _ => {
+                            return err("task title must be a string")
+                        }
+                    }
+                }
+                none => {
+                    return err("task missing 'title'")
+                }
+            }
+            match map_get(obj, "done") {
+                some(v) => {
+                    match v {
+                        json.Json.Bool(b) => {
+                            done = b
+                        }
+                        _ => {
+                            return err("task done flag must be a boolean")
+                        }
+                    }
+                }
+                none => {
+                    return err("task missing 'done'")
+                }
+            }
+            return ok(Task { id: tid, title: title, done: done })
+        }
+        _ => {
+            return err("task entry must be a JSON object")
+        }
+    }
+}
+
+fn task_to_json(t: Task) -> json.Json {
+    let mut obj: Map<String, json.Json> = map_new()
+    map_set(obj, "id", json.Json.Num(to_f64(t.id)))
+    map_set(obj, "title", json.Json.Str(t.title))
+    map_set(obj, "done", json.Json.Bool(t.done))
+    return json.Json.Obj(obj)
+}
+
+fn load_tasks(path: String) -> Result<[Task], String> {
+    if not files.exists(path) {
+        let empty: [Task] = []
+        return ok(empty)
+    }
+    let raw = files.read(path)?
+    if len(strings.trim(raw)) == 0 {
+        let empty_raw: [Task] = []
+        return ok(empty_raw)
+    }
+    let parsed = json.parse_json(raw)?
+    let mut tasks: [Task] = []
+    match parsed {
+        json.Json.Arr(items) => {
+            for item in items {
+                let t = task_from_json(item)?
+                push(tasks, t)
+            }
+            return ok(tasks)
+        }
+        _ => {
+            return err("todo file must contain a JSON array")
+        }
+    }
+}
+
+fn save_tasks(path: String, tasks: [Task]) -> Result<bool, String> {
+    let mut nodes: [json.Json] = []
+    for t in tasks {
+        push(nodes, task_to_json(t))
+    }
+    let text = json.stringify_json(json.Json.Arr(nodes))
+    return files.write(path, text + "\n")
+}
+
+fn next_id(tasks: [Task]) -> i64 {
+    let mut best = 0
+    for t in tasks {
+        if t.id > best {
+            best = t.id
+        }
+    }
+    return best + 1
+}
+
+fn print_tasks(tasks: [Task]) {
+    if len(tasks) == 0 {
+        print("No tasks.")
+        return
+    }
+    for t in tasks {
+        if t.done {
+            print("[x] {t.id}: {t.title}")
+        } else {
+            print("[ ] {t.id}: {t.title}")
+        }
+    }
+}
+
+fn run_cmd(argv: [String]) -> Result<bool, String> {
+    let path = storage_path()
+    if len(argv) == 0 {
+        return err("usage: todo <add TEXT | list | done ID | delete ID>")
+    }
+    let cmd = argv[0]
+    let mut tasks = load_tasks(path)?
+
+    if cmd == "list" {
+        print_tasks(tasks)
+        return ok(true)
+    }
+    if cmd == "add" {
+        if len(argv) < 2 return err("usage: todo add <text>")
+        let mut parts: [String] = []
+        for i in 1..len(argv) {
+            push(parts, argv[i])
+        }
+        let title = strings.trim(strings.join(parts, " "))
+        if len(title) == 0 return err("task text cannot be empty")
+        let id = next_id(tasks)
+        push(tasks, Task { id: id, title: title, done: false })
+        let saved_add = save_tasks(path, tasks)?
+        print("added {id}: {title}")
+        return ok(saved_add)
+    }
+    if cmd == "done" {
+        if len(argv) < 2 return err("usage: todo done <id>")
+        let done_id = strings.parse_i64(argv[1])?
+        let mut done_found = false
+        let mut updated: [Task] = []
+        for t_done in tasks {
+            if t_done.id == done_id {
+                push(updated, Task { id: t_done.id, title: t_done.title, done: true })
+                done_found = true
+            } else {
+                push(updated, t_done)
+            }
+        }
+        if not done_found return err("task not found: {done_id}")
+        let saved_done = save_tasks(path, updated)?
+        print("done {done_id}")
+        return ok(saved_done)
+    }
+    if cmd == "delete" {
+        if len(argv) < 2 return err("usage: todo delete <id>")
+        let del_id = strings.parse_i64(argv[1])?
+        let mut del_found = false
+        let mut remaining: [Task] = []
+        for t_del in tasks {
+            if t_del.id == del_id {
+                del_found = true
+            } else {
+                push(remaining, t_del)
+            }
+        }
+        if not del_found return err("task not found: {del_id}")
+        let saved_del = save_tasks(path, remaining)?
+        print("deleted {del_id}")
+        return ok(saved_del)
+    }
+    return err("unknown command '{cmd}' (use add, list, done, or delete)")
+}
+
+fn main() {
+    match run_cmd(args.all()) {
+        ok(_) => {}
+        err(msg) => print("error: {msg}")
+    }
+}
