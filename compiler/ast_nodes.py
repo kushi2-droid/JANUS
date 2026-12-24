@@ -469,6 +469,15 @@ class ImplBlock:
 
 
 @dataclass(frozen=True)
+class ImportDecl:
+    path: str
+    alias: Optional[str]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
 class Program:
     structs: List[StructDecl]
     functions: List[FnDecl]
@@ -478,4 +487,5 @@ class Program:
     enums: List[EnumDecl] = field(default_factory=list)
     interfaces: List[InterfaceDecl] = field(default_factory=list)
     impls: List[ImplBlock] = field(default_factory=list)
+    imports: List[ImportDecl] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)

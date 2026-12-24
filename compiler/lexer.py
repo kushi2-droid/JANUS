@@ -33,6 +33,8 @@ KEYWORDS = {
     "impl",
     "interface",
     "self",
+    "import",
+    "as",
 }
 
 STRING_ESCAPES = {

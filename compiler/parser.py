@@ -25,6 +25,7 @@ from compiler.ast_nodes import (
     GenericType,
     IfStmt,
     ImplBlock,
+    ImportDecl,
     IndexAccess,
     IntLit,
     InterfaceDecl,
@@ -127,6 +128,7 @@ class Parser:
         interfaces: List[InterfaceDecl] = []
         impls: List[ImplBlock] = []
         functions: List[FnDecl] = []
+        imports: List[ImportDecl] = []
 
         if self._current().kind == "EOF":
             raise JanusError(
@@ -139,7 +141,9 @@ class Parser:
 
         while self._current().kind != "EOF":
             tok = self._current()
-            if tok.kind == "FN":
+            if tok.kind == "IMPORT":
+                imports.append(self._parse_import_decl())
+            elif tok.kind == "FN":
                 functions.append(self._parse_fn_decl())
             elif tok.kind == "STRUCT":
                 structs.append(self._parse_struct_decl())
@@ -155,7 +159,7 @@ class Parser:
                     tok.line,
                     tok.column,
                     f"expected top-level declaration, found '{tok.value or tok.kind}'",
-                    "use 'fn', 'struct', 'enum', 'interface', or 'impl' at top level",
+                    "use 'import', 'fn', 'struct', 'enum', 'interface', or 'impl' at top level",
                 )
             self._skip_newlines()
 
@@ -165,10 +169,26 @@ class Parser:
             enums=enums,
             interfaces=interfaces,
             impls=impls,
+            imports=imports,
             file=start_tok.file,
             line=start_tok.line,
             column=start_tok.column,
         )
+
+    def _parse_import_decl(self) -> ImportDecl:
+        kw = self._expect("IMPORT", "expected 'import'")
+        path_tok = self._expect(
+            "STRING",
+            "expected string path after 'import'",
+            'write \'import "strings"\' or \'import "./helpers.jn"\'',
+        )
+        alias: Optional[str] = None
+        if self._current().kind == "AS":
+            self._advance()
+            alias_tok = self._expect("IDENT", "expected alias name after 'as'", 'write \'import "strings" as s\'')
+            alias = alias_tok.value
+        self._expect_stmt_end()
+        return ImportDecl(path=path_tok.value, alias=alias, file=kw.file, line=kw.line, column=kw.column)
 
     def _parse_type_params(self) -> List[str]:
         if self._current().kind != "LT":
@@ -240,11 +260,16 @@ class Parser:
                 base = ListType(elem=elem, file=tok.file, line=tok.line, column=tok.column)
             elif tok.kind == "IDENT":
                 self._advance()
+                tname = tok.value
+                if self._current().kind == "DOT":
+                    self._advance()
+                    sub_tok = self._expect("IDENT", "expected type name after '.'", "write 'module.Type'")
+                    tname = f"{tname}.{sub_tok.value}"
                 if self._current().kind == "LT":
                     targs = self._parse_type_args()
-                    base = GenericType(name=tok.value, args=targs, file=tok.file, line=tok.line, column=tok.column)
+                    base = GenericType(name=tname, args=targs, file=tok.file, line=tok.line, column=tok.column)
                 else:
-                    base = SimpleType(name=tok.value, file=tok.file, line=tok.line, column=tok.column)
+                    base = SimpleType(name=tname, file=tok.file, line=tok.line, column=tok.column)
             else:
                 raise JanusError(
                     tok.file,
@@ -698,9 +723,16 @@ class Parser:
                 bindings.append(btok.value)
                 self._expect("RPAREN", f"expected ')' after '{kind}({btok.value}'")
             elif arm_tok.kind == "IDENT" and self._peek().kind == "DOT":
-                enum_name = self._advance().value
+                first = self._advance().value
                 self._advance()  # consume '.'
-                variant = self._expect("IDENT", "expected variant name after '.'").value
+                second = self._expect("IDENT", "expected variant or enum name after '.'").value
+                if self._current().kind == "DOT":
+                    self._advance()  # consume second '.'
+                    enum_name = f"{first}.{second}"
+                    variant = self._expect("IDENT", "expected variant name after '.'").value
+                else:
+                    enum_name = first
+                    variant = second
                 kind = "enum"
                 if self._current().kind == "LPAREN":
                     self._advance()
@@ -854,7 +886,25 @@ class Parser:
             if tok.kind == "DOT":
                 self._advance()
                 field_tok = self._expect("IDENT", "expected field or method name after '.'", "write 'obj.field' or 'obj.method()'")
-                if self._current().kind == "LPAREN":
+                if isinstance(expr, VarRef) and self._looks_like_generic_args(("LPAREN",)):
+                    targs = self._parse_type_args()
+                    args = self._parse_arg_list()
+                    expr = GenericCall(
+                        name=f"{expr.name}.{field_tok.value}",
+                        type_args=targs,
+                        args=args,
+                        file=field_tok.file,
+                        line=field_tok.line,
+                        column=field_tok.column,
+                    )
+                elif isinstance(expr, VarRef) and self.allow_struct_lit and self._looks_like_generic_args(("LBRACE",)):
+                    targs = self._parse_type_args()
+                    qual = Token("IDENT", f"{expr.name}.{field_tok.value}", field_tok.file, field_tok.line, field_tok.column)
+                    expr = self._parse_struct_lit(qual, type_args=targs)
+                elif isinstance(expr, VarRef) and self.allow_struct_lit and self._current().kind == "LBRACE":
+                    qual = Token("IDENT", f"{expr.name}.{field_tok.value}", field_tok.file, field_tok.line, field_tok.column)
+                    expr = self._parse_struct_lit(qual)
+                elif self._current().kind == "LPAREN":
                     args = self._parse_arg_list()
                     expr = MethodCall(expr, field_tok.value, args, field_tok.file, field_tok.line, field_tok.column)
                 else:

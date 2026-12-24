@@ -471,10 +471,11 @@ class CEmitter:
     def _fn_signature_c(self, sig: FnSig) -> str:
         ret = self._c_type(sig.return_type)
         c_name = sig.c_name or self._user_fn_name(sig.name)
+        qual = "static" if (sig.name == "main" and not sig.c_name) else "static inline"
         if not sig.params:
-            return f"static {ret} {c_name}(void)"
+            return f"{qual} {ret} {c_name}(void)"
         params_c = ", ".join(f"{self._c_type(pt)} {self._user_name(pn)}" for pn, pt in sig.params)
-        return f"static {ret} {c_name}({params_c})"
+        return f"{qual} {ret} {c_name}({params_c})"
 
     def emit(self, program: Program) -> str:
         self.lines = []
