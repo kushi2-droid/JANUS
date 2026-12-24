@@ -1,0 +1,19 @@
+import "collections" as col
+
+fn main() {
+    let mut q = col.queue_new<String>()
+    q = col.queue_enqueue<String>(q, "first")
+    q = col.queue_enqueue<String>(q, "second")
+    q = col.queue_enqueue<String>(q, "third")
+    let d1 = col.queue_dequeue<String>(q)
+    match d1.value {
+        some(v) => print(v)
+        none => print("empty")
+    }
+    let d2 = col.queue_dequeue<String>(d1.queue)
+    match d2.value {
+        some(v) => print(v)
+        none => print("empty")
+    }
+    print(col.queue_len<String>(d2.queue))
+}

@@ -1,0 +1,22 @@
+import "collections" as col
+
+fn main() {
+    let mut s = col.stack_new<i64>()
+    s = col.stack_push<i64>(s, 10)
+    s = col.stack_push<i64>(s, 20)
+    s = col.stack_push<i64>(s, 30)
+    let p1 = col.stack_pop<i64>(s)
+    match p1.value {
+        some(v) => print(v)
+        none => print("empty")
+    }
+    let p2 = col.stack_pop<i64>(p1.stack)
+    match p2.value {
+        some(v) => print(v)
+        none => print("empty")
+    }
+    match col.stack_peek<i64>(p2.stack) {
+        some(v) => print(v)
+        none => print("empty")
+    }
+}

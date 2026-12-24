@@ -1,0 +1,15 @@
+import "files"
+
+fn main() {
+    let n = read_int()
+    let mut seen: Set<String> = set_new()
+    for i in 0..n {
+        match files.line() {
+            ok(item) => set_add(seen, item)
+            err(_) => {
+                break
+            }
+        }
+    }
+    print(len(seen))
+}

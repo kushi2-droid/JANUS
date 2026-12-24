@@ -1,0 +1,14 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(text) => {
+            match strings.parse_i64(text) {
+                ok(n) => print(n)
+                err(e) => print("error: " + e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

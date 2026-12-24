@@ -1,0 +1,22 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(text) => {
+            match files.line() {
+                ok(prefix) => {
+                    match files.line() {
+                        ok(suffix) => {
+                            print(strings.starts_with(text, prefix))
+                            print(strings.ends_with(text, suffix))
+                        }
+                        err(e) => print(e)
+                    }
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

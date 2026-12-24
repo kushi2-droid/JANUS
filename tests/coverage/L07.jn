@@ -1,0 +1,18 @@
+import "collections" as col
+
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let sorted = col.sort_i64(xs)
+    let mut out = ""
+    for j in 0..len(sorted) {
+        if j > 0 {
+            out = out + " "
+        }
+        out = out + "{sorted[j]}"
+    }
+    print(out)
+}

@@ -1,0 +1,8 @@
+import "files"
+
+fn main() {
+    match files.read("missing_coverage_file_98765.txt") {
+        ok(t) => print(t)
+        err(_) => print("error: file not found")
+    }
+}

@@ -1,0 +1,18 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(delim) => {
+            match files.line() {
+                ok(text) => {
+                    for part in strings.split(text, delim) {
+                        print(part)
+                    }
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

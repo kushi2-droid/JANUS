@@ -1,0 +1,19 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(text) => {
+            match files.line() {
+                ok(target) => {
+                    match files.line() {
+                        ok(repl) => print(strings.replace_all(text, target, repl))
+                        err(e) => print(e)
+                    }
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

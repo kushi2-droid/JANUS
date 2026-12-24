@@ -1,0 +1,13 @@
+import "collections" as col
+
+fn main() {
+    let xs = col.map_i64([1, 2, 3, 4], |n: i64| n * 3)
+    let mut out = ""
+    for i in 0..len(xs) {
+        if i > 0 {
+            out = out + " "
+        }
+        out = out + "{xs[i]}"
+    }
+    print(out)
+}

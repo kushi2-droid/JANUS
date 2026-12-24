@@ -1,0 +1,14 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(hay) => {
+            match files.line() {
+                ok(needle) => print(strings.find(hay, needle))
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

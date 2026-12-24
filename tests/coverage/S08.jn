@@ -1,0 +1,9 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(s) => print(strings.trim(s))
+        err(e) => print(e)
+    }
+}

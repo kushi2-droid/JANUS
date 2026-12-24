@@ -1,0 +1,13 @@
+import "files"
+
+fn main() {
+    match files.line() {
+        ok(a) => {
+            match files.line() {
+                ok(b) => print(a + b)
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

@@ -1,0 +1,18 @@
+import "collections" as col
+
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let rev = col.reverse_i64(xs)
+    let mut out = ""
+    for j in 0..len(rev) {
+        if j > 0 {
+            out = out + " "
+        }
+        out = out + "{rev[j]}"
+    }
+    print(out)
+}
