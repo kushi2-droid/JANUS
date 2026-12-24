@@ -1,14 +1,12 @@
-# JANUS Language Specification — v0.4 (Draft)
+# JANUS Language Specification — v0.4
 
-Status: **Draft — awaiting owner approval before v0.4 implementation.**
+Status: **Approved — locked for v0.4.**
 
-This specification extends v0.1 ([JANUS_LANGUAGE_SPEC.md](JANUS_LANGUAGE_SPEC.md)), v0.2 ([JANUS_SPEC_V0_2.md](JANUS_SPEC_V0_2.md)), and v0.3 ([JANUS_SPEC_V0_3.md](JANUS_SPEC_V0_3.md)) with the **v0.4** scope from `SKILL.md`:
+This specification extends v0.1 ([JANUS_LANGUAGE_SPEC.md](JANUS_LANGUAGE_SPEC.md)), v0.2 ([JANUS_SPEC_V0_2.md](JANUS_SPEC_V0_2.md)), and v0.3 ([JANUS_SPEC_V0_3.md](JANUS_SPEC_V0_3.md)) with the locked **v0.4** scope from `SKILL.md`:
 
-- Imports and multi-file compilation
+- Imports and multi-file compilation (`import "strings"`, `import "./helpers.jn"`, `import "strings" as s`)
 - Standard library modules (`stdlib/`): `strings`, `collections`, `math`, `files`, `csv`, `json`, `time`, `args`
-- Milestone: **file-based to-do manager** (`examples/todo.jn`, coverage task `P02`)
-
-Do not start implementing v0.4 syntax or stdlib APIs until the open questions (`V4-OQ-1` through `V4-OQ-9`) below are approved.
+- Milestone: **JSON-backed to-do manager** (`examples/todo.jn`, coverage task `P02`)
 
 ---
 
@@ -117,14 +115,14 @@ Unlocks coverage task: `I07`.
 
 ---
 
-## 5. Open Questions (Require Owner Approval Before Coding)
+## 5. Locked Design Decisions (V4-OQ-1 through V4-OQ-9)
 
-- **V4-OQ-1 (Import syntax):** Should imports be string-based (`import "strings"` and `import "./helpers.jn"`), or module-path based (`import std.strings` / `import helpers`)?
-- **V4-OQ-2 (Module namespaces):** Should imported symbols be accessed qualified (`strings.trim(s)`) or brought into file scope directly (`trim(s)`)? Qualified avoids collisions; unqualified is shorter. (Or `import "strings" as s`?)
-- **V4-OQ-3 (Generic `impl` blocks):** Should v0.4 add `impl<T> Stack<T> { ... }` (and `impl<T> Queue<T>`) so coverage tasks `G02`/`G03` can use methods, or implement `Stack<T>`/`Queue<T>` with free generic functions?
-- **V4-OQ-4 (Result unit type):** `Result<T, E>` currently requires a concrete `T`. Should `write_file` return `Result<bool, String>` or add a `unit` / `()` empty type for `Result<(), String>`?
-- **V4-OQ-5 (`read_line()`):** Confirm adding `read_line() -> Result<String, String>` so string/line-based coverage tasks (`S01`–`S15`, `I01`–`I08`) can read arbitrary text lines cleanly from stdin.
-- **V4-OQ-6 (CLI argument indexing):** Confirm whether `cli_args()` returns only user arguments (excluding program name `argv[0]`), or includes `argv[0]` at index `0`.
-- **V4-OQ-7 (`json` number type):** Confirm `Json.Num(f64)` for v0.4 JSON parsing (matching JS/RFC 8259) vs separate `Int(i64)` and `Float(f64)` variants.
-- **V4-OQ-8 (Browser `files` behavior):** In the GitHub Pages Playground, should `files` return a clean error (`"file I/O is not available in the browser"`) or use a temporary in-memory filesystem inside Pyodide?
-- **V4-OQ-9 (Milestone `examples/todo.jn`):** Confirm command format (`add "text"`, `list`, `done <id>`, `delete <id>`, persisted to a file path passed via CLI arg or default `todo.csv` / `todo.json`).
+- **V4-OQ-1 (Import syntax):** String-based: `import "strings"` (resolves `stdlib/<name>.jn`) and `import "./helpers.jn"` (resolves relative to the importing file's directory).
+- **V4-OQ-2 (Module namespaces):** Qualified access: `strings.trim(s)`, with optional aliasing via `import "strings" as s`.
+- **V4-OQ-3 (Generic methods):** Use free generic functions in v0.4 (no generic `impl<T>` blocks yet).
+- **V4-OQ-4 (File write return type):** `write_file` and `append_file` return `Result<bool, String>` (no `()` unit type added in v0.4).
+- **V4-OQ-5 (stdin line reading):** Add `read_line() -> Result<String, String>` for line-based stdin.
+- **V4-OQ-6 (`cli_args`):** Return only user arguments (after `--`), excluding `argv[0]`.
+- **V4-OQ-7 (JSON numbers):** `Json.Num(f64)` only.
+- **V4-OQ-8 (Browser Playground files):** Back `files` with a temporary in-memory Pyodide virtual filesystem so `stdlib/files` and `examples/todo.jn` run in the Playground.
+- **V4-OQ-9 (`examples/todo.jn`):** Commands `add`, `list`, `done <id>`, `delete <id>`, persisted as JSON via `stdlib/json` and `stdlib/files`.
