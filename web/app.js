@@ -9,7 +9,7 @@ const KEYWORDS = new Set([
   "fn", "let", "mut", "if", "else", "while", "true", "false",
   "struct", "return", "for", "in", "break", "continue", "weak",
   "and", "or", "not", "enum", "match", "none", "some", "ok",
-  "err", "impl", "interface", "self"
+  "err", "impl", "interface", "self", "import", "as"
 ]);
 
 const BUILTIN_TYPES = new Set([

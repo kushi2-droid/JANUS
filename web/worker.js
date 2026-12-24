@@ -10,10 +10,22 @@ const COMPILER_FILES = [
   "compiler/ast_nodes.py",
   "compiler/lexer.py",
   "compiler/parser.py",
+  "compiler/modules.py",
   "compiler/monomorph.py",
   "compiler/checker.py",
   "compiler/emitter.py",
   "runner.py"
+];
+
+const STDLIB_FILES = [
+  "stdlib/strings.jn",
+  "stdlib/collections.jn",
+  "stdlib/math.jn",
+  "stdlib/files.jn",
+  "stdlib/args.jn",
+  "stdlib/time.jn",
+  "stdlib/csv.jn",
+  "stdlib/json.jn"
 ];
 
 /* Approximate uncompressed size of Pyodide core files plus the JANUS compiler.
@@ -108,7 +120,7 @@ async function init(baseUrl) {
 
     stage = "fetch_compiler";
     const compilerSources = await Promise.all(
-      COMPILER_FILES.map(async (path) => {
+      [...COMPILER_FILES, ...STDLIB_FILES].map(async (path) => {
         const res = await fetch(`${baseUrl}${path}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${path}`);
         const text = await res.text();
@@ -126,6 +138,7 @@ async function init(baseUrl) {
     stage = "writeFile";
     const root = "/janus";
     pyodide.FS.mkdirTree(`${root}/compiler`);
+    pyodide.FS.mkdirTree(`${root}/stdlib`);
     const encoder = new TextEncoder();
     for (const item of compilerSources) {
       pyodide.FS.writeFile(`${root}/${item.path}`, encoder.encode(item.text));
@@ -138,6 +151,7 @@ if "/janus" not in sys.path:
     sys.path.insert(0, "/janus")
 importlib.invalidate_caches()
 from runner import run_janus, compile_only
+_jn_mem_fs = {}
 `);
 
     self.postMessage({ type: "ready" });
@@ -171,8 +185,8 @@ async function handleRun(msg) {
     pyodide.globals.set("_jn_stdin", msg.stdin || "");
     pyodide.globals.set("_jn_file", msg.filename || "main.jn");
     const expr = msg.compileOnly
-      ? "compile_only(_jn_src, _jn_file)"
-      : "run_janus(_jn_src, _jn_stdin, _jn_file)";
+      ? 'compile_only(_jn_src, _jn_file, stdlib_dir="/janus/stdlib")'
+      : 'run_janus(_jn_src, _jn_stdin, _jn_file, mem_fs=_jn_mem_fs, stdlib_dir="/janus/stdlib")';
     const pyRes = await pyodide.runPythonAsync(expr);
     const res = pyRes.toJs({ dict_converter: Object.fromEntries });
     pyRes.destroy();

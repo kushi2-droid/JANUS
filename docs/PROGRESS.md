@@ -2,10 +2,10 @@
 
 ## Current Status
 
-- **Phase:** v0.4 in progress (`docs/JANUS_SPEC_V0_4.md` locked)
-- **Active Milestone:** `v0.4-01` (C11 OS I/O & math runtime)
-- **Coverage Score:** 17 / 100 automated (`janus coverage` runs with leak checking enabled)
-- **Latest Tag:** `v0.3` (preceded by `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
+- **Phase:** v0.4 complete (tagged `v0.4`)
+- **Active Milestone:** Ready for v0.5 spec approval (C interop + `game` module over raylib)
+- **Coverage Score:** 36 / 100 automated (`janus coverage` runs with leak checking enabled)
+- **Latest Tag:** `v0.4` (preceded by `v0.3` at `7f973bb`, `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 - **Live Playground:** `https://kushi2-droid.github.io/JANUS/` (auto-deployed from `main` after `scripts/verify_web_examples.py` passes on Linux GCC)
 
 ## Completed in Pre-v0.1 Setup
@@ -102,19 +102,20 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 
 | Task | Scope | Passing Test | Failing Test | Status |
 | --- | --- | --- | --- | --- |
-| v0.4-01 | C11 OS I/O & math runtime (`runtime/jn_fs.h/.c`, math helpers in `runtime/jn_runtime.h/.c`) | Read/write/append/exists, `read_line`, `cli_args`, `now_ms`/`monotonic_ms`, `sqrt`/`pow`/`floor`/`ceil`/`abs_i64` with zero leaks | Missing file, EOF on `read_line`, `abs_i64(INT64_MIN)` trap/err cleanly | In progress |
-| v0.4-02 | `import` syntax & multi-file loader (`compiler/lexer.py`, `parser.py`, `ast_nodes.py`, `modules.py`) | `import "strings"`, `import "./helpers.jn"`, `import "strings" as s` with qualified calls/types/enums | Missing module, circular import, unknown module alias report `JanusError` | Pending |
-| v0.4-03 | Wire v0.4 built-ins into `checker.py`, `emitter.py`, `cli.py`, and `web/runner.py` (Pyodide in-memory FS) | `run prog.jn -- a b` passes user args; `-lm` links on POSIX; `read_file`/`write_file` return `Result` with zero leaks | Wrong arg types/counts fail at compile time; missing file returns `err(...)` | Pending |
-| v0.4-04 | `stdlib/`: `strings.jn`, `collections.jn`, `math.jn`, `files.jn`, `args.jn`, `time.jn` | All module helpers pass native C11 + leak checks | Bad `parse_i64`, missing file return `err(...)` | Pending |
-| v0.4-05 | `stdlib/`: `csv.jn` and `json.jn` (`Json.Num(f64)`) | RFC-style CSV round-trip; JSON parse/stringify round-trip with nested objects/arrays and zero leaks | Malformed CSV quotes and malformed JSON return `err(...)` | Pending |
-| v0.4-06 | Expand `tests/coverage/` for v0.4-unlocked tasks | New coverage programs pass with `check_leaks=True` | Zero weakened/altered frozen tasks | Pending |
-| v0.4-07 | Milestone `examples/todo.jn` (JSON-backed: `add`, `list`, `done`, `delete`) | Full CRUD cycle persisted across runs with zero leaks (native + browser FS) | Invalid command or unknown ID prints clear error message | Pending |
-| v0.4-08 | Update Playground (`web/`), `README.md`, `docs/PROGRESS.md`, verify all tests & tag `v0.4` | Full suite, web examples, coverage report all green | Zero regressions or compiler warnings | Pending |
+| v0.4-01 | C11 OS I/O & math runtime (`runtime/jn_fs.h/.c`, math helpers in `runtime/jn_runtime.h/.c`) | Read/write/append/exists, `read_line`, `cli_args`, `now_ms`/`monotonic_ms`, `sqrt`/`pow`/`floor`/`ceil`/`abs_i64` with zero leaks | Missing file, EOF on `read_line`, `abs_i64(INT64_MIN)` trap/err cleanly | Done |
+| v0.4-02 | `import` syntax & multi-file loader (`compiler/lexer.py`, `parser.py`, `ast_nodes.py`, `modules.py`) | `import "strings"`, `import "./helpers.jn"`, `import "strings" as s` with qualified calls/types/enums | Missing module, circular import, unknown module alias report `JanusError` | Done |
+| v0.4-03 | Wire v0.4 built-ins into `checker.py`, `emitter.py`, `cli.py`, and `web/runner.py` (Pyodide in-memory FS) | `run prog.jn -- a b` passes user args; `-lm` links on POSIX; `read_file`/`write_file` return `Result` with zero leaks | Wrong arg types/counts fail at compile time; missing file returns `err(...)` | Done |
+| v0.4-04 | `stdlib/`: `strings.jn`, `collections.jn`, `math.jn`, `files.jn`, `args.jn`, `time.jn` | All module helpers pass native C11 + leak checks | Bad `parse_i64`, missing file return `err(...)` | Done |
+| v0.4-05 | `stdlib/`: `csv.jn` and `json.jn` (`Json.Num(f64)`) | RFC-style CSV round-trip; JSON parse/stringify round-trip with nested objects/arrays and zero leaks | Malformed CSV quotes and malformed JSON return `err(...)` | Done |
+| v0.4-06 | Expand `tests/coverage/` for v0.4-unlocked tasks | 19 new coverage programs pass with `check_leaks=True` (**36 / 100**) | Zero weakened/altered frozen tasks | Done |
+| v0.4-07 | Milestone `examples/todo.jn` (JSON-backed: `add`, `list`, `done`, `delete`) | Full CRUD cycle persisted across runs with zero leaks (native + browser FS) | Invalid command or unknown ID prints clear error message | Done |
+| v0.4-08 | Update Playground (`web/`), `README.md`, `docs/PROGRESS.md`, verify all tests & tag `v0.4` | Full suite, web examples, coverage report all green | Zero regressions or compiler warnings | Done |
 
 ## Known Bugs & Open Items
 
-- **v0.4 spec approval:** Waiting on owner answers to `V4-OQ-1` through `V4-OQ-9` in `docs/JANUS_SPEC_V0_4.md`.
-- **Generic `impl<T>` & generic interfaces:** Not implemented yet (tracked in `V4-OQ-3`).
-- **Linux runtime compile verification:** `runtime/jn_term.c` now compiles cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror`) on every push to `main`.
-- **Test suite:** **59 / 59** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified.
+- **v0.4 spec:** Locked and implemented (`docs/JANUS_SPEC_V0_4.md`).
+- **Next milestone:** `v0.5` spec (C interop + `game` module over raylib).
+- **Generic `impl<T>` & generic interfaces:** Not implemented yet.
+- **Linux runtime compile verification:** `runtime/jn_term.c` and `runtime/jn_fs.c` compile cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror -lm`) on every push to `main`.
+- **Test suite:** **72 / 72** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified; **36 / 100** coverage tasks passing.
 - **Note:** `tests/test_emitter.py` was updated in `a8fef69` to assert `jn_u_int` (matching the new collision-free user prefix `jn_u_`).

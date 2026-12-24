@@ -17,6 +17,12 @@ window.JANUS_PLAYGROUND_EXAMPLES = [
     stdin: ""
   },
   {
+    id: "todo",
+    label: "Todo manager (v0.4 JSON + files)",
+    file: "./examples/todo.jn",
+    stdin: ""
+  },
+  {
     id: "08_enums_and_match",
     label: "Expression tree (enum and match)",
     file: "./examples/08_enums_and_match.jn",
@@ -200,7 +206,7 @@ window.JANUS_LESSONS = [
       "Strings, lists, maps, sets, structs, enums, interfaces, and closure environments use automatic reference counting (ARC). Dropping a value destroys its payload at zero strong references and frees its header once weak references also reach zero. Dropping deep chains uses a non-recursive worklist so long lists do not overflow the C stack.",
       "To avoid reference cycles, mark back-links with `weak`. A `weak` field can start as `none` or reference an existing struct. Check it with `is_alive(w)`, convert safely with `weak_upgrade(w) -> T?`, or call `weak_get(w)` (which stops the program if the target is missing or already gone)."
     ],
-    note: "Current limits: JANUS is single-threaded with no manual allocators, imports, file I/O, or networking yet. Live keyboard functions (`term_init`, `read_key`) only work in a local terminal, not in this browser playground. Expression, block, and type nesting are capped at 64 levels.",
+    note: "Current limits: JANUS is single-threaded with no manual allocators, C interop, or networking yet. File I/O uses a temporary in-memory filesystem in this browser playground. Live keyboard functions (`term_init`, `read_key`) only work in a local terminal. Expression, block, and type nesting are capped at 64 levels.",
     tryIt: "Replace `weak_upgrade(w)` with `weak_get(w).name` inside `show_parent` and run it to see the runtime error on `cleared`."
   }
 ];

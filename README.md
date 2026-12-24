@@ -44,6 +44,10 @@ python3 -m compiler.cli run examples/expr_eval.jn
 # Build a native executable
 python3 -m compiler.cli build examples/expr_eval.jn -o expr_eval
 
+# Run the v0.4 JSON-backed to-do manager with CLI arguments
+python3 -m compiler.cli run examples/todo.jn -- add "Buy milk"
+python3 -m compiler.cli run examples/todo.jn -- list
+
 # Run the coverage suite (with ARC leak checks)
 python3 -m compiler.cli coverage
 
@@ -56,24 +60,24 @@ python3 scripts/verify_web_examples.py
 
 On Windows, replace `python3` with `python`.
 
-## What works today (v0.3)
+## What works today (v0.4)
 
 - **Types:** `i64` (checked overflow and division by zero), `f64` (decimal point required, IEEE-754 division), `char`, `bool`, `String` (UTF-8 with `{expr}` interpolation), lists `[T]`, `Map<K, V>`, and `Set<T>`.
-- **Control flow:** `if` / `else if` / `else` (`} else {` on the same line), `and` / `or` / `not`, `while`, `for i in start..end`, `for item in list`, `break`, and `continue`.
+- **Control flow:** `if` / `else if` / `else` (`} else {` on the same line for braced blocks; optional braces for single-statement branches with standard dangling-`else`), `and` / `or` / `not`, `while`, `for i in start..end`, `for item in list`, `break`, and `continue`.
+- **Modules and stdlib:** `import "strings"`, `import "./helpers.jn"`, and `import "strings" as s` with qualified access (`strings.trim`, `json.Json.Num`). Standard library modules in `stdlib/`: `strings`, `collections` (including free generic `Stack<T>` and `Queue<T>`), `math`, `files`, `args`, `time`, `csv`, and `json`.
 - **Functions and abstraction:** top-level forward calls and recursion, `struct` (comma-separated in literals, one field per line in declarations), recursive `enum` with exhaustive `match`, `T?` optionals, `Result<T, E>` with postfix `?`, `impl` methods (`self` / `mut self`), `interface` dynamic dispatch, generic functions and struct literals (`fn f<T>`, `Box<T> { ... }`), and closures (`|x: i64| x * 2`).
 - **Memory:** single-threaded automatic reference counting (ARC) with `weak` references (`none`, `is_alive`, `weak_upgrade`, `weak_get`) and a non-recursive worklist drop so long chains do not overflow the C stack.
 - **Diagnostics:** compile errors report `file:line:col`, the problem, and a suggested fix when clear. Generated C uses disjoint prefixes (`jn_u_*`, `jn_uf_*`, `jn_um_*`, `jn_ut_*`, `jn_tmp_*`) to avoid collisions with C keywords, temporaries, or the runtime.
 
-Current test status: **59/59** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **17/100** frozen coverage tasks implemented and passing with leak checking enabled.
+Current test status: **72/72** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **36/100** frozen coverage tasks passing with leak checking enabled (Strings 80%, Generics & Closures 80%, Errors 100%).
 
 ## Current limits
 
-- No imports, multi-file modules, file I/O, CSV/JSON stdlib, or CLI argument helpers yet (planned for v0.4; draft spec in `docs/JANUS_SPEC_V0_4.md`).
 - No C interop or 2D game library yet (planned for v0.5).
 - No threads, networking, manual allocators, or `unsafe` blocks.
 - Generic interfaces and generic `impl<T>` method blocks are not supported yet.
 - Variable shadowing within the same function is forbidden, integer literals are decimal only (no underscores or `0x` hex), and expression/block/type nesting is capped at 64 levels.
-- In the browser Playground, live terminal functions (`term_init`, `term_restore`, `read_key`) do not work; run `games/snake.jn` locally instead.
+- In the browser Playground, file I/O uses a temporary in-memory Pyodide filesystem, and live terminal functions (`term_init`, `term_restore`, `read_key`) only work locally (`games/snake.jn`).
 
 ## Repository layout
 
@@ -96,6 +100,7 @@ docs/                     Language specs, memory model, progress log, and comple
 - [docs/JANUS_LANGUAGE_SPEC.md](docs/JANUS_LANGUAGE_SPEC.md) — v0.1 core spec
 - [docs/JANUS_SPEC_V0_2.md](docs/JANUS_SPEC_V0_2.md) — v0.2 spec (ARC, collections, loops, terminal I/O)
 - [docs/JANUS_SPEC_V0_3.md](docs/JANUS_SPEC_V0_3.md) — v0.3 spec (`f64`, `char`, `enum`/`match`, `Result`, interfaces, generics, closures, `Map`/`Set`)
+- [docs/JANUS_SPEC_V0_4.md](docs/JANUS_SPEC_V0_4.md) — v0.4 spec (imports, multi-file, stdlib, files, CSV, JSON, time, args, to-do manager)
 - [docs/MEMORY_MODEL.md](docs/MEMORY_MODEL.md) — two-phase ARC teardown and weak-reference rules
 - [docs/PROGRESS.md](docs/PROGRESS.md) — task history, bug fixes, and open items
 - [tests/coverage/COVERAGE_TASKS.md](tests/coverage/COVERAGE_TASKS.md) — frozen 100-task coverage list

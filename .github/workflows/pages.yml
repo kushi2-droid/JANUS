@@ -27,10 +27,12 @@ jobs:
       - name: Assemble static site
         run: |
           rm -rf site
-          mkdir -p site/compiler site/examples
+          mkdir -p site/compiler site/stdlib site/examples
           cp -r web/* site/
           cp examples/expr_eval.jn site/examples/expr_eval.jn
-          cp compiler/__init__.py compiler/diagnostics.py compiler/ast_nodes.py compiler/lexer.py compiler/parser.py compiler/monomorph.py compiler/checker.py compiler/emitter.py site/compiler/
+          cp examples/todo.jn site/examples/todo.jn
+          cp stdlib/*.jn site/stdlib/
+          cp compiler/__init__.py compiler/diagnostics.py compiler/ast_nodes.py compiler/lexer.py compiler/parser.py compiler/modules.py compiler/monomorph.py compiler/checker.py compiler/emitter.py site/compiler/
           sed -i "s|\./style\.css|./style.css?v=${GITHUB_SHA}|g; s|\./lessons\.js|./lessons.js?v=${GITHUB_SHA}|g; s|\./app\.js|./app.js?v=${GITHUB_SHA}|g" site/index.html
           sed -i "s|\./worker\.js|./worker.js?v=${GITHUB_SHA}|g" site/app.js
           touch site/.nojekyll
