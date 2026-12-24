@@ -97,7 +97,7 @@ window.JANUS_LESSONS = [
     title: "If and loops",
     file: "./examples/04_if_and_loops.jn",
     body: [
-      "Conditions do not need parentheses, and they must be `bool`. Put `else` on the same line as the closing brace: `} else {`. Combine checks with `and`, `or`, and `not`. `and` and `or` short-circuit left to right.",
+      "Conditions do not need parentheses, and they must be `bool`. For multi-line `{ ... }` blocks, put `else` on the same line as the closing brace: `} else {`. Single-statement `if`, `else if`, and `else` branches may omit braces (e.g. `if x > 0 return x`), and `else` binds to the nearest preceding `if`. Combine checks with `and`, `or`, and `not`. `and` and `or` short-circuit left to right.",
       "`for day in 1..6` stops before `6`. `while` repeats while its condition stays true. Both loops support `break` and `continue`."
     ],
     tryIt: "Change `member` to `true` and skip day `5` instead of day `3`."

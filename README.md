@@ -64,7 +64,7 @@ On Windows, replace `python3` with `python`.
 - **Memory:** single-threaded automatic reference counting (ARC) with `weak` references (`none`, `is_alive`, `weak_upgrade`, `weak_get`) and a non-recursive worklist drop so long chains do not overflow the C stack.
 - **Diagnostics:** compile errors report `file:line:col`, the problem, and a suggested fix when clear. Generated C uses disjoint prefixes (`jn_u_*`, `jn_uf_*`, `jn_um_*`, `jn_ut_*`, `jn_tmp_*`) to avoid collisions with C keywords, temporaries, or the runtime.
 
-Current test status: **56/56** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **17/100** frozen coverage tasks implemented and passing with leak checking enabled.
+Current test status: **59/59** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **17/100** frozen coverage tasks implemented and passing with leak checking enabled.
 
 ## Current limits
 

@@ -74,6 +74,7 @@ class Parser:
         self.expr_depth = 0
         self.block_depth = 0
         self.type_depth = 0
+        self.if_branch_depth = 0
         self.allow_struct_lit = True
 
     def _current(self) -> Token:
@@ -107,6 +108,8 @@ class Parser:
             self._skip_newlines()
             return
         if tok.kind == "RBRACE":
+            return
+        if tok.kind == "ELSE" and self.if_branch_depth > 0:
             return
         raise JanusError(
             tok.file,
@@ -465,6 +468,8 @@ class Parser:
     def _parse_block(self) -> Block:
         lbrace = self._expect("LBRACE", "expected '{' to start block", "add '{' before the block body")
         self.block_depth += 1
+        saved_if_depth = self.if_branch_depth
+        self.if_branch_depth = 0
         try:
             if self.block_depth > MAX_BLOCK_DEPTH:
                 raise JanusError(
@@ -490,6 +495,7 @@ class Parser:
             self._advance()
             return Block(statements=stmts, file=lbrace.file, line=lbrace.line, column=lbrace.column)
         finally:
+            self.if_branch_depth = saved_if_depth
             self.block_depth -= 1
 
     def _parse_statement(self) -> Stmt:
@@ -565,17 +571,62 @@ class Parser:
 
     def _parse_return(self) -> ReturnStmt:
         ret_tok = self._advance()
-        if self._current().kind in ("NEWLINE", "RBRACE"):
+        if self._current().kind in ("NEWLINE", "RBRACE") or (
+            self._current().kind == "ELSE" and self.if_branch_depth > 0
+        ):
             self._expect_stmt_end()
             return ReturnStmt(value=None, file=ret_tok.file, line=ret_tok.line, column=ret_tok.column)
         val = self._parse_expr(allow_struct_lit=True)
         self._expect_stmt_end()
         return ReturnStmt(value=val, file=ret_tok.file, line=ret_tok.line, column=ret_tok.column)
 
+    def _parse_if_branch(self, allow_else_end: bool, branch_label: str) -> Tuple[Block, bool]:
+        if self._current().kind == "LBRACE":
+            return self._parse_block(), True
+        # Allow multi-line single-statement bodies after 'if cond' / 'else'.
+        self._skip_newlines()
+        tok = self._current()
+        if tok.kind == "LBRACE":
+            return self._parse_block(), True
+        if tok.kind in ("RBRACE", "EOF"):
+            raise JanusError(
+                tok.file,
+                tok.line,
+                tok.column,
+                f"expected statement or '{{' for '{branch_label}' branch",
+                "add a single statement or a '{ ... }' block",
+            )
+        if tok.kind == "ELSE":
+            raise JanusError(
+                tok.file,
+                tok.line,
+                tok.column,
+                f"expected statement for '{branch_label}' branch, found 'else'",
+                "add a statement or '{ ... }' block before 'else'",
+            )
+        self.block_depth += 1
+        if allow_else_end:
+            self.if_branch_depth += 1
+        try:
+            if self.block_depth > MAX_BLOCK_DEPTH:
+                raise JanusError(
+                    tok.file,
+                    tok.line,
+                    tok.column,
+                    f"block nesting exceeds maximum depth ({MAX_BLOCK_DEPTH})",
+                    "extract inner blocks into helper functions",
+                )
+            stmt = self._parse_statement()
+            return Block(statements=[stmt], file=stmt.file, line=stmt.line, column=stmt.column), False
+        finally:
+            if allow_else_end:
+                self.if_branch_depth -= 1
+            self.block_depth -= 1
+
     def _parse_if(self) -> IfStmt:
         if_tok = self._advance()
         cond = self._parse_expr(allow_struct_lit=False)
-        block = self._parse_block()
+        block, _ = self._parse_if_branch(allow_else_end=True, branch_label="if")
         branches: List[Tuple[Expr, Block]] = [(cond, block)]
         else_block: Optional[Block] = None
 
@@ -584,10 +635,10 @@ class Parser:
             if self._current().kind == "IF":
                 self._advance()
                 elif_cond = self._parse_expr(allow_struct_lit=False)
-                elif_block = self._parse_block()
+                elif_block, _ = self._parse_if_branch(allow_else_end=True, branch_label="else if")
                 branches.append((elif_cond, elif_block))
             else:
-                else_block = self._parse_block()
+                else_block, _ = self._parse_if_branch(allow_else_end=self.if_branch_depth > 0, branch_label="else")
                 break
 
         return IfStmt(branches=branches, else_block=else_block, file=if_tok.file, line=if_tok.line, column=if_tok.column)

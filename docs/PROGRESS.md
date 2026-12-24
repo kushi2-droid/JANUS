@@ -94,6 +94,7 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 | Upgrade | Summary | Tests | Status |
 | --- | --- | --- | --- |
 | Generic struct literals | Added `type_args` on `StructLit`, balanced `<...>{` parsing in `compiler/parser.py`, monomorphization in `compiler/monomorph.py`, and leftover `type_args` check in `compiler/checker.py` so `Box<i64> { value: 42 }`, `Pair<A, B> { ... }`, and `wrap<T>` work with zero leaks | `tests/test_v03_upgrades.py` (passing + failing) | Done |
+| Braceless single-statement `if` / `else` | Made `{ ... }` optional for single-statement `if` / `else if` / `else` branches (same-line or multi-line), binding `else` to the nearest preceding `if` (dangling-else) while keeping braced `} else {` on the same line | `tests/test_parser.py` (passing + failing + e2e) | Done |
 | `weak` `none` support | Allowed `none` for `WeakTypeVal` in `compiler/checker.py`, emitted `NULL` in `compiler/emitter.py`, and handled `_WeakVal(None)` in `web/runner.py` (`is_alive` -> `false`, `weak_upgrade` -> `none`, `weak_get` traps cleanly) | `tests/test_v03_upgrades.py` (passing + failing) | Done |
 | v0.4 Spec Draft | Wrote `docs/JANUS_SPEC_V0_4.md` covering imports, multi-file, `stdlib` (`strings`, `collections`, `math`, `files`, `csv`, `json`, `time`, `args`), and `examples/todo.jn` with open questions `V4-OQ-1`..`V4-OQ-9` | Pending approval | Draft |
 
@@ -102,5 +103,5 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 - **v0.4 spec approval:** Waiting on owner answers to `V4-OQ-1` through `V4-OQ-9` in `docs/JANUS_SPEC_V0_4.md`.
 - **Generic `impl<T>` & generic interfaces:** Not implemented yet (tracked in `V4-OQ-3`).
 - **Linux runtime compile verification:** `runtime/jn_term.c` now compiles cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror`) on every push to `main`.
-- **Test suite:** **56 / 56** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified.
+- **Test suite:** **59 / 59** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified.
 - **Note:** `tests/test_emitter.py` was updated in `a8fef69` to assert `jn_u_int` (matching the new collision-free user prefix `jn_u_`).

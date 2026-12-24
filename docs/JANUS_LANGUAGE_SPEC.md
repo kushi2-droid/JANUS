@@ -106,7 +106,8 @@ statement      = let_stmt
 let_stmt       = "let" [ "mut" ] IDENT [ ":" type ] "=" expr NEWLINE_OR_EOF_BEFORE_BRACE ;
 assign_stmt    = IDENT "=" expr NEWLINE_OR_EOF_BEFORE_BRACE ;
 
-if_stmt        = "if" expr block { "else" "if" expr block } [ "else" block ] ;
+if_stmt        = "if" expr if_branch { "else" "if" expr if_branch } [ "else" if_branch ] ;
+if_branch      = block | { NEWLINE } statement ;
 while_stmt     = "while" expr block ;
 
 expr_stmt      = expr NEWLINE_OR_EOF_BEFORE_BRACE ;
@@ -315,5 +316,5 @@ All open questions were approved and locked before coding v0.1:
 - **OQ-5 (Logical operators & unary `+`):** Omit boolean logical operators and unary `+` in v0.1 (spelling will be decided in v0.2).
 - **OQ-6 (`random(min, max)`):** Inclusive `[min, max]`, traps if `min > max`, seeded automatically at startup.
 - **OQ-7 (Shadowing):** Forbid variable shadowing within the same function in v0.1.
-- **OQ-8 (`else` placement):** Require `} else {` on the same line.
+- **OQ-8 (`else` placement):** Require `} else {` on the same line for braced blocks. Single-statement `if` / `else if` / `else` branches may omit `{ ... }` (same-line or multi-line), and `else` binds to the nearest preceding `if` (dangling-else rule).
 - **OQ-9 (Host C compiler):** Prefer `gcc` when both `gcc` and `clang` are present (`gcc` 16.1.0 via MSYS2 UCRT64 is installed on this machine; `clang` is not installed). Keep generated C11 compatible with both under `-std=c11 -Wall -Wextra -Werror`.
