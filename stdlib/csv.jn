@@ -1,0 +1,116 @@
+// stdlib/csv.jn — RFC-style CSV parser and formatter written in pure JANUS.
+
+fn needs_quote(field: String) -> bool {
+    let n = len(field)
+    let mut i = 0
+    while i < n {
+        let ch = char_at(field, i)
+        if ch == ',' or ch == '"' or ch == '\n' or ch == '\r' return true
+        i = i + utf8_step(ch)
+    }
+    return false
+}
+
+fn utf8_step(ch: char) -> i64 {
+    let cp = char_to_i64(ch)
+    if cp <= 127 return 1
+    if cp <= 2047 return 2
+    if cp <= 65535 return 3
+    return 4
+}
+
+fn escape_field(field: String) -> String {
+    if not needs_quote(field) return field
+    let mut out = "\""
+    let n = len(field)
+    let mut i = 0
+    while i < n {
+        let ch = char_at(field, i)
+        if ch == '"' {
+            out = out + "\"\""
+        } else {
+            out = out + "{ch}"
+        }
+        i = i + utf8_step(ch)
+    }
+    return out + "\""
+}
+
+fn format_csv(rows: [[String]]) -> String {
+    let mut out = ""
+    let rn = len(rows)
+    for r in 0..rn {
+        let row = rows[r]
+        let cn = len(row)
+        for c in 0..cn {
+            if c > 0 {
+                out = out + ","
+            }
+            out = out + escape_field(row[c])
+        }
+        out = out + "\n"
+    }
+    return out
+}
+
+fn parse_csv(text: String) -> Result<[[String]], String> {
+    let mut rows: [[String]] = []
+    let mut row: [String] = []
+    let mut field = ""
+    let mut in_quotes = false
+    let mut field_started = false
+    let n = len(text)
+    let mut i = 0
+
+    while i < n {
+        let ch = char_at(text, i)
+        let w = utf8_step(ch)
+        if in_quotes {
+            if ch == '"' {
+                if i + 1 < n and char_at(text, i + 1) == '"' {
+                    field = field + "\""
+                    i = i + 2
+                } else {
+                    in_quotes = false
+                    i = i + 1
+                }
+            } else {
+                field = field + "{ch}"
+                i = i + w
+            }
+        } else {
+            if ch == '"' {
+                if len(field) > 0 return err("unexpected quote inside unquoted CSV field")
+                in_quotes = true
+                field_started = true
+                i = i + 1
+            } else if ch == ',' {
+                push(row, field)
+                field = ""
+                field_started = true
+                i = i + 1
+            } else if ch == '\r' {
+                i = i + 1
+            } else if ch == '\n' {
+                push(row, field)
+                push(rows, row)
+                let next_row: [String] = []
+                row = next_row
+                field = ""
+                field_started = false
+                i = i + 1
+            } else {
+                field = field + "{ch}"
+                field_started = true
+                i = i + w
+            }
+        }
+    }
+
+    if in_quotes return err("unterminated quoted field in CSV")
+    if field_started or len(row) > 0 {
+        push(row, field)
+        push(rows, row)
+    }
+    return ok(rows)
+}

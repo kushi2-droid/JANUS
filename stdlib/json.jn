@@ -1,0 +1,295 @@
+// stdlib/json.jn — recursive JSON parser and serializer written in pure JANUS.
+// Uses Json.Num(f64) per V4-OQ-7.
+
+enum Json {
+    Null
+    Bool(bool)
+    Num(f64)
+    Str(String)
+    Arr([Json])
+    Obj(Map<String, Json>)
+}
+
+struct JsonParser {
+    text: String
+    pos: i64
+    length: i64
+}
+
+fn j_utf8_step(ch: char) -> i64 {
+    let cp = char_to_i64(ch)
+    if cp <= 127 return 1
+    if cp <= 2047 return 2
+    if cp <= 65535 return 3
+    return 4
+}
+
+impl JsonParser {
+    fn skip_ws(mut self) {
+        while self.pos < self.length {
+            let ch = char_at(self.text, self.pos)
+            if ch == ' ' or ch == '\t' or ch == '\n' or ch == '\r' {
+                self.pos = self.pos + 1
+            } else {
+                break
+            }
+        }
+    }
+
+    fn match_word(mut self, word: String) -> bool {
+        let wn = len(word)
+        if self.pos + wn > self.length return false
+        let mut i = 0
+        while i < wn {
+            if char_at(self.text, self.pos + i) != char_at(word, i) return false
+            i = i + 1
+        }
+        self.pos = self.pos + wn
+        return true
+    }
+
+    fn parse_string(mut self) -> Result<String, String> {
+        if self.pos >= self.length or char_at(self.text, self.pos) != '"' {
+            return err("expected '\"' to start JSON string")
+        }
+        self.pos = self.pos + 1
+        let mut out = ""
+        while self.pos < self.length {
+            let ch = char_at(self.text, self.pos)
+            let w = j_utf8_step(ch)
+            if ch == '"' {
+                self.pos = self.pos + 1
+                return ok(out)
+            }
+            if ch == '\\' {
+                self.pos = self.pos + 1
+                if self.pos >= self.length return err("unterminated escape in JSON string")
+                let esc = char_at(self.text, self.pos)
+                self.pos = self.pos + j_utf8_step(esc)
+                if esc == '"' {
+                    out = out + "\""
+                } else if esc == '\\' {
+                    out = out + "\\"
+                } else if esc == '/' {
+                    out = out + "/"
+                } else if esc == 'n' {
+                    out = out + "\n"
+                } else if esc == 'r' {
+                    out = out + "\r"
+                } else if esc == 't' {
+                    out = out + "\t"
+                } else {
+                    return err("unsupported escape '\\{esc}' in JSON string")
+                }
+            } else {
+                out = out + "{ch}"
+                self.pos = self.pos + w
+            }
+        }
+        return err("unterminated JSON string")
+    }
+
+    fn parse_number(mut self) -> Result<Json, String> {
+        let start = self.pos
+        let mut neg = false
+        if self.pos < self.length and char_at(self.text, self.pos) == '-' {
+            neg = true
+            self.pos = self.pos + 1
+        }
+        if self.pos >= self.length or not is_digit(char_at(self.text, self.pos)) {
+            return err("invalid JSON number at position {start}")
+        }
+        let mut val = 0.0
+        while self.pos < self.length {
+            let ch = char_at(self.text, self.pos)
+            if not is_digit(ch) break
+            let digit = to_f64(char_to_i64(ch) - char_to_i64('0'))
+            val = val * 10.0 + digit
+            self.pos = self.pos + 1
+        }
+        if self.pos < self.length and char_at(self.text, self.pos) == '.' {
+            self.pos = self.pos + 1
+            if self.pos >= self.length or not is_digit(char_at(self.text, self.pos)) {
+                return err("expected digit after '.' in JSON number")
+            }
+            let mut frac = 0.1
+            while self.pos < self.length {
+                let dch = char_at(self.text, self.pos)
+                if not is_digit(dch) break
+                let dval = to_f64(char_to_i64(dch) - char_to_i64('0'))
+                val = val + dval * frac
+                frac = frac * 0.1
+                self.pos = self.pos + 1
+            }
+        }
+        if neg {
+            val = -val
+        }
+        return ok(Json.Num(val))
+    }
+
+    fn parse_array(mut self) -> Result<Json, String> {
+        self.pos = self.pos + 1
+        let mut items: [Json] = []
+        self.skip_ws()
+        if self.pos < self.length and char_at(self.text, self.pos) == ']' {
+            self.pos = self.pos + 1
+            return ok(Json.Arr(items))
+        }
+        while self.pos < self.length {
+            let elem = self.parse_value()?
+            push(items, elem)
+            self.skip_ws()
+            if self.pos >= self.length return err("unterminated JSON array")
+            let sep = char_at(self.text, self.pos)
+            if sep == ']' {
+                self.pos = self.pos + 1
+                return ok(Json.Arr(items))
+            }
+            if sep != ',' return err("expected ',' or ']' in JSON array")
+            self.pos = self.pos + 1
+            self.skip_ws()
+        }
+        return err("unterminated JSON array")
+    }
+
+    fn parse_object(mut self) -> Result<Json, String> {
+        self.pos = self.pos + 1
+        let mut obj: Map<String, Json> = map_new()
+        self.skip_ws()
+        if self.pos < self.length and char_at(self.text, self.pos) == '}' {
+            self.pos = self.pos + 1
+            return ok(Json.Obj(obj))
+        }
+        while self.pos < self.length {
+            self.skip_ws()
+            let key = self.parse_string()?
+            self.skip_ws()
+            if self.pos >= self.length or char_at(self.text, self.pos) != ':' {
+                return err("expected ':' after key '{key}' in JSON object")
+            }
+            self.pos = self.pos + 1
+            let val = self.parse_value()?
+            map_set(obj, key, val)
+            self.skip_ws()
+            if self.pos >= self.length return err("unterminated JSON object")
+            let sep = char_at(self.text, self.pos)
+            if sep == '}' {
+                self.pos = self.pos + 1
+                return ok(Json.Obj(obj))
+            }
+            if sep != ',' return err("expected ',' or '}}' in JSON object")
+            self.pos = self.pos + 1
+            self.skip_ws()
+        }
+        return err("unterminated JSON object")
+    }
+
+    fn parse_value(mut self) -> Result<Json, String> {
+        self.skip_ws()
+        if self.pos >= self.length return err("unexpected end of JSON input")
+        let ch = char_at(self.text, self.pos)
+        if ch == '"' {
+            let s = self.parse_string()?
+            return ok(Json.Str(s))
+        }
+        if ch == '[' return self.parse_array()
+        if ch == '{' return self.parse_object()
+        if ch == 't' {
+            if self.match_word("true") return ok(Json.Bool(true))
+            return err("invalid literal in JSON")
+        }
+        if ch == 'f' {
+            if self.match_word("false") return ok(Json.Bool(false))
+            return err("invalid literal in JSON")
+        }
+        if ch == 'n' {
+            if self.match_word("null") return ok(Json.Null)
+            return err("invalid literal in JSON")
+        }
+        if ch == '-' or is_digit(ch) return self.parse_number()
+        return err("unexpected character '{ch}' in JSON")
+    }
+}
+
+fn parse_json(text: String) -> Result<Json, String> {
+    let mut p = JsonParser { text: text, pos: 0, length: len(text) }
+    let val = p.parse_value()?
+    p.skip_ws()
+    if p.pos < p.length return err("unexpected trailing characters in JSON at position {p.pos}")
+    return ok(val)
+}
+
+fn escape_json_str(s: String) -> String {
+    let mut out = "\""
+    let n = len(s)
+    let mut i = 0
+    while i < n {
+        let ch = char_at(s, i)
+        if ch == '"' {
+            out = out + "\\\""
+        } else if ch == '\\' {
+            out = out + "\\\\"
+        } else if ch == '\n' {
+            out = out + "\\n"
+        } else if ch == '\r' {
+            out = out + "\\r"
+        } else if ch == '\t' {
+            out = out + "\\t"
+        } else {
+            out = out + "{ch}"
+        }
+        i = i + j_utf8_step(ch)
+    }
+    return out + "\""
+}
+
+fn json_bool_str(b: bool) -> String {
+    if b return "true"
+    return "false"
+}
+
+fn stringify_json(val: Json) -> String {
+    return match val {
+        Json.Null => "null"
+        Json.Bool(b) => json_bool_str(b)
+        Json.Num(n) => "{n}"
+        Json.Str(s) => escape_json_str(s)
+        Json.Arr(items) => stringify_array(items)
+        Json.Obj(obj) => stringify_object(obj)
+    }
+}
+
+fn stringify_array(items: [Json]) -> String {
+    let mut out = "["
+    let n = len(items)
+    for i in 0..n {
+        if i > 0 {
+            out = out + ","
+        }
+        out = out + stringify_json(items[i])
+    }
+    return out + "]"
+}
+
+fn stringify_object(obj: Map<String, Json>) -> String {
+    let keys = map_keys(obj)
+    let mut out = "{{"
+    let n = len(keys)
+    for i in 0..n {
+        if i > 0 {
+            out = out + ","
+        }
+        let k = keys[i]
+        out = out + escape_json_str(k) + ":"
+        match map_get(obj, k) {
+            some(v) => {
+                out = out + stringify_json(v)
+            }
+            none => {
+                out = out + "null"
+            }
+        }
+    }
+    return out + "}}"
+}

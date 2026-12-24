@@ -256,6 +256,13 @@ def _rewrite_module(
                     e.line,
                     e.column,
                 )
+            # Check local Enum.Variant(args)
+            if isinstance(e.target, VarRef) and e.target.name not in locals_set and e.target.name in own_names:
+                return replace(
+                    e,
+                    target=VarRef(f"{prefix}{e.target.name}", e.target.file, e.target.line, e.target.column),
+                    args=[rw_expr(a, locals_set, tparams) for a in e.args],
+                )
             return replace(
                 e,
                 target=rw_expr(e.target, locals_set, tparams),
