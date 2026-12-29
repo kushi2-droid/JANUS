@@ -1,0 +1,22 @@
+import "files"
+import "strings"
+
+fn is_vowel(ch: char) -> bool {
+    return ch == 'a' or ch == 'e' or ch == 'i' or ch == 'o' or ch == 'u'
+}
+
+fn main() {
+    match files.line() {
+        ok(line) => {
+            let lower = strings.to_lower(line)
+            let mut count = 0
+            for i in 0..len(lower) {
+                if is_vowel(char_at(lower, i)) {
+                    count = count + 1
+                }
+            }
+            print(count)
+        }
+        err(e) => print(e)
+    }
+}

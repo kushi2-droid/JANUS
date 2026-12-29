@@ -1,0 +1,15 @@
+struct Pair<A, B> {
+    first: A
+    second: B
+}
+
+fn swap_pair<T>(p: Pair<T, T>) -> Pair<T, T> {
+    return Pair<T, T> { first: p.second, second: p.first }
+}
+
+fn main() {
+    let ints = swap_pair<i64>(Pair<i64, i64> { first: 1, second: 2 })
+    let strs = swap_pair<String>(Pair<String, String> { first: "left", second: "right" })
+    print("{ints.first} {ints.second}")
+    print("{strs.first} {strs.second}")
+}

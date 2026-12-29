@@ -1,0 +1,18 @@
+fn main() {
+    let rows = read_int()
+    let cols = read_int()
+    let mut m: [i64] = []
+    for i in 0..(rows * cols) {
+        push(m, read_int())
+    }
+    for c in 0..cols {
+        let mut line = ""
+        for r in 0..rows {
+            if r > 0 {
+                line = line + " "
+            }
+            line = line + "{m[r * cols + c]}"
+        }
+        print(line)
+    }
+}

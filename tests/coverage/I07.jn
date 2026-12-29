@@ -1,0 +1,45 @@
+import "files"
+import "json"
+
+fn main() {
+    let raw = "{{\"name\":\"janus\",\"ver\":4}}"
+    match files.write("data.json", raw) {
+        ok(_) => {
+            match files.read("data.json") {
+                ok(text) => {
+                    match json.parse_json(text) {
+                        ok(node) => {
+                            match node {
+                                json.Json.Obj(obj) => {
+                                    match map_get(obj, "name") {
+                                        some(v) => {
+                                            match v {
+                                                json.Json.Str(s) => print(s)
+                                                _ => print("bad")
+                                            }
+                                        }
+                                        none => print("missing")
+                                    }
+                                    match map_get(obj, "ver") {
+                                        some(v2) => {
+                                            match v2 {
+                                                json.Json.Num(n) => print(to_i64(n))
+                                                _ => print("bad")
+                                            }
+                                        }
+                                        none => print("missing")
+                                    }
+                                }
+                                _ => print("bad")
+                            }
+                            print(json.stringify_json(node))
+                        }
+                        err(e) => print(e)
+                    }
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

@@ -1,0 +1,33 @@
+import "files"
+
+fn main() {
+    match files.line() {
+        ok(s) => {
+            let mut counts: Map<char, i64> = map_new()
+            let n = len(s)
+            for i in 0..n {
+                let ch = char_at(s, i)
+                match map_get(counts, ch) {
+                    some(c) => map_set(counts, ch, c + 1)
+                    none => map_set(counts, ch, 1)
+                }
+            }
+            let mut found = false
+            for j in 0..n {
+                let ch2 = char_at(s, j)
+                match map_get(counts, ch2) {
+                    some(c2) => {
+                        if c2 == 1 {
+                            print(ch2)
+                            found = true
+                            break
+                        }
+                    }
+                    none => {}
+                }
+            }
+            if not found print("none")
+        }
+        err(e) => print(e)
+    }
+}

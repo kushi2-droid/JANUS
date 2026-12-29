@@ -1,0 +1,28 @@
+import "files"
+
+enum Shape {
+    Circle(f64)
+    Rect(f64, f64)
+}
+
+fn area(s: Shape) -> f64 {
+    return match s {
+        Shape.Circle(r) => 3.14 * r * r
+        Shape.Rect(w, h) => w * h
+    }
+}
+
+fn main() {
+    match files.line() {
+        ok(tag) => {
+            if tag == "circle" {
+                print(area(Shape.Circle(to_f64(read_int()))))
+            } else {
+                let w = to_f64(read_int())
+                let h = to_f64(read_int())
+                print(area(Shape.Rect(w, h)))
+            }
+        }
+        err(e) => print(e)
+    }
+}

@@ -1,0 +1,24 @@
+fn main() {
+    let rows = read_int()
+    let cols = read_int()
+    let total = rows * cols
+    let mut a: [i64] = []
+    for i1 in 0..total {
+        push(a, read_int())
+    }
+    let mut b: [i64] = []
+    for i2 in 0..total {
+        push(b, read_int())
+    }
+    for r in 0..rows {
+        let mut line = ""
+        for c in 0..cols {
+            if c > 0 {
+                line = line + " "
+            }
+            let idx = r * cols + c
+            line = line + "{a[idx] + b[idx]}"
+        }
+        print(line)
+    }
+}

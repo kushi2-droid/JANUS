@@ -1,0 +1,4 @@
+fn main() {
+    let n = read_int()
+    if n > 0 print("positive") else if n < 0 print("negative") else print("zero")
+}

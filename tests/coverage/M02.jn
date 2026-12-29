@@ -1,0 +1,29 @@
+import "files"
+import "strings"
+
+fn main() {
+    let n = read_int()
+    let mut book: Map<String, String> = map_new()
+    for i in 0..n {
+        match files.line() {
+            ok(entry) => {
+                let parts = strings.split(entry, " ")
+                if len(parts) >= 2 {
+                    map_set(book, parts[0], parts[1])
+                }
+            }
+            err(_) => {
+                break
+            }
+        }
+    }
+    match files.line() {
+        ok(query) => {
+            match map_get(book, strings.trim(query)) {
+                some(num) => print(num)
+                none => print("not found")
+            }
+        }
+        err(e) => print(e)
+    }
+}

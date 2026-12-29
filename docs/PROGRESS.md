@@ -2,9 +2,9 @@
 
 ## Current Status
 
-- **Phase:** v0.4 complete (tagged `v0.4`)
-- **Active Milestone:** Ready for v0.5 spec approval (C interop + `game` module over raylib)
-- **Coverage Score:** 36 / 100 automated (`janus coverage` runs with leak checking enabled)
+- **Phase:** v0.4 complete (tagged `v0.4`) + coverage **94 / 100**
+- **Active Milestone:** `docs/JANUS_SPEC_V0_5.md` drafted — awaiting owner approval on `V5-OQ-1`..`V5-OQ-7` (`raylib.h` not yet installed)
+- **Coverage Score:** 94 / 100 automated (`janus coverage` runs with leak checking enabled)
 - **Latest Tag:** `v0.4` (preceded by `v0.3` at `7f973bb`, `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 - **Live Playground:** `https://kushi2-droid.github.io/JANUS/` (auto-deployed from `main` after `scripts/verify_web_examples.py` passes on Linux GCC)
 
@@ -114,8 +114,11 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 ## Known Bugs & Open Items
 
 - **v0.4 spec:** Locked and implemented (`docs/JANUS_SPEC_V0_4.md`).
-- **Next milestone:** `v0.5` spec (C interop + `game` module over raylib).
+- **v0.5 spec draft:** Wrote `docs/JANUS_SPEC_V0_5.md` (C interop `extern fn`/`unsafe` + `game` module over `raylib`). Waiting on owner answers to `V5-OQ-1` through `V5-OQ-7`. Note: `raylib.h` is not yet installed on this Windows host.
+- **Coverage:** **94 / 100 (94.0%)** with `check_leaks=True` — **Basics 15/15, Functions 10/10, Strings 15/15, Lists 15/15, Maps & Sets 8/8, Structs/Enums/Methods/Interfaces 10/10, Generics & Closures 5/5, Errors 4/4, Files & Input 8/8, Games & Projects 4/5 (80%)**, Threads & Networking 0/5.
+- **Deterministic JSON:** `stdlib/json.jn` now sorts object keys in `stringify_object` (fixes hash-order sensitivity in `I07`).
+- **Coverage runner upgrade:** `compiler/coverage.py` now supports optional `<ID>.args` and runs binaries with `cwd=tmp`.
 - **Generic `impl<T>` & generic interfaces:** Not implemented yet.
 - **Linux runtime compile verification:** `runtime/jn_term.c` and `runtime/jn_fs.c` compile cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror -lm`) on every push to `main`.
-- **Test suite:** **72 / 72** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified; **36 / 100** coverage tasks passing.
+- **Test suite:** **72 / 72** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified; **94 / 100** coverage tasks passing.
 - **Note:** `tests/test_emitter.py` was updated in `a8fef69` to assert `jn_u_int` (matching the new collision-free user prefix `jn_u_`).

@@ -1,0 +1,51 @@
+import "collections" as col
+import "files"
+import "strings"
+
+fn sort_key(word: String) -> String {
+    let mut chars: [String] = []
+    for i in 0..len(word) {
+        let ch = char_at(word, i)
+        push(chars, "{ch}")
+    }
+    return strings.join(col.sort_strings(chars), "")
+}
+
+fn main() {
+    let n = read_int()
+    let mut groups: Map<String, [String]> = map_new()
+    for i in 0..n {
+        match files.line() {
+            ok(word) => {
+                let w = strings.trim(word)
+                let key = sort_key(w)
+                match map_get(groups, key) {
+                    some(existing) => {
+                        let mut next_g: [String] = []
+                        for e in existing {
+                            push(next_g, e)
+                        }
+                        push(next_g, w)
+                        map_set(groups, key, next_g)
+                    }
+                    none => {
+                        map_set(groups, key, [w])
+                    }
+                }
+            }
+            err(_) => {
+                break
+            }
+        }
+    }
+    let mut lines: [String] = []
+    for k in map_keys(groups) {
+        match map_get(groups, k) {
+            some(g) => push(lines, strings.join(col.sort_strings(g), " "))
+            none => {}
+        }
+    }
+    for out_line in col.sort_strings(lines) {
+        print(out_line)
+    }
+}

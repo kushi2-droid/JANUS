@@ -1,0 +1,13 @@
+fn hanoi(n: i64, src: String, aux: String, dst: String) -> i64 {
+    if n == 0 return 0
+    let c1 = hanoi(n - 1, src, dst, aux)
+    print("move {src} -> {dst}")
+    let c2 = hanoi(n - 1, aux, src, dst)
+    return c1 + 1 + c2
+}
+
+fn main() {
+    let n = read_int()
+    let total = hanoi(n, "A", "B", "C")
+    print(total)
+}

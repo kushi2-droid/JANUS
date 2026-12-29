@@ -69,7 +69,7 @@ On Windows, replace `python3` with `python`.
 - **Memory:** single-threaded automatic reference counting (ARC) with `weak` references (`none`, `is_alive`, `weak_upgrade`, `weak_get`) and a non-recursive worklist drop so long chains do not overflow the C stack.
 - **Diagnostics:** compile errors report `file:line:col`, the problem, and a suggested fix when clear. Generated C uses disjoint prefixes (`jn_u_*`, `jn_uf_*`, `jn_um_*`, `jn_ut_*`, `jn_tmp_*`) to avoid collisions with C keywords, temporaries, or the runtime.
 
-Current test status: **72/72** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **36/100** frozen coverage tasks passing with leak checking enabled (Strings 80%, Generics & Closures 80%, Errors 100%).
+Current test status: **72/72** unit/integration/regression tests passing, **19/19** Playground/lesson examples verified on Linux GCC and the browser runner, and **94/100** frozen coverage tasks passing with leak checking enabled (every area except Threads and networking scores 80%–100%).
 
 ## Current limits
 
@@ -101,6 +101,7 @@ docs/                     Language specs, memory model, progress log, and comple
 - [docs/JANUS_SPEC_V0_2.md](docs/JANUS_SPEC_V0_2.md) — v0.2 spec (ARC, collections, loops, terminal I/O)
 - [docs/JANUS_SPEC_V0_3.md](docs/JANUS_SPEC_V0_3.md) — v0.3 spec (`f64`, `char`, `enum`/`match`, `Result`, interfaces, generics, closures, `Map`/`Set`)
 - [docs/JANUS_SPEC_V0_4.md](docs/JANUS_SPEC_V0_4.md) — v0.4 spec (imports, multi-file, stdlib, files, CSV, JSON, time, args, to-do manager)
+- [docs/JANUS_SPEC_V0_5.md](docs/JANUS_SPEC_V0_5.md) — v0.5 draft spec (C interop and `game` module over raylib)
 - [docs/MEMORY_MODEL.md](docs/MEMORY_MODEL.md) — two-phase ARC teardown and weak-reference rules
 - [docs/PROGRESS.md](docs/PROGRESS.md) — task history, bug fixes, and open items
 - [tests/coverage/COVERAGE_TASKS.md](tests/coverage/COVERAGE_TASKS.md) — frozen 100-task coverage list

@@ -1,0 +1,4 @@
+fn main() {
+    let n = read_int()
+    print(n * (n + 1) / 2)
+}

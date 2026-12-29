@@ -1,0 +1,19 @@
+struct Rect {
+    w: i64
+    h: i64
+}
+
+impl Rect {
+    fn area(self) -> i64 {
+        return self.w * self.h
+    }
+    fn perimeter(self) -> i64 {
+        return 2 * (self.w + self.h)
+    }
+}
+
+fn main() {
+    let r = Rect { w: read_int(), h: read_int() }
+    print(r.area())
+    print(r.perimeter())
+}

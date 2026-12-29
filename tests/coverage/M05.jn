@@ -1,0 +1,38 @@
+import "collections" as col
+
+fn fmt_list(xs: [i64]) -> String {
+    let mut out = ""
+    for i in 0..len(xs) {
+        if i > 0 {
+            out = out + " "
+        }
+        out = out + "{xs[i]}"
+    }
+    return out
+}
+
+fn main() {
+    let n1 = read_int()
+    let mut s1: Set<i64> = set_new()
+    for i1 in 0..n1 {
+        set_add(s1, read_int())
+    }
+    let n2 = read_int()
+    let mut s2: Set<i64> = set_new()
+    for i2 in 0..n2 {
+        set_add(s2, read_int())
+    }
+    let mut uni: Set<i64> = set_new()
+    let mut inter: [i64] = []
+    for a in set_items(s1) {
+        set_add(uni, a)
+        if set_has(s2, a) {
+            push(inter, a)
+        }
+    }
+    for b in set_items(s2) {
+        set_add(uni, b)
+    }
+    print(fmt_list(col.sort_i64(set_items(uni))))
+    print(fmt_list(col.sort_i64(inter)))
+}

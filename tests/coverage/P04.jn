@@ -1,0 +1,40 @@
+fn check_winner(b: [String]) -> String {
+    let lines = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+    ]
+    for line in lines {
+        let a = b[line[0]]
+        if a != "." and a == b[line[1]] and a == b[line[2]] return a
+    }
+    return ""
+}
+
+fn print_board(b: [String]) {
+    print("{b[0]}{b[1]}{b[2]}")
+    print("{b[3]}{b[4]}{b[5]}")
+    print("{b[6]}{b[7]}{b[8]}")
+}
+
+fn main() {
+    let mut board = [".", ".", ".", ".", ".", ".", ".", ".", "."]
+    let n = read_int()
+    let mut turn = "X"
+    let mut winner = ""
+    for i in 0..n {
+        let pos = read_int()
+        if board[pos] == "." {
+            board[pos] = turn
+            winner = check_winner(board)
+            if len(winner) > 0 break
+            if turn == "X" {
+                turn = "O"
+            } else {
+                turn = "X"
+            }
+        }
+    }
+    print_board(board)
+    if len(winner) > 0 print("winner: {winner}") else print("draw")
+}

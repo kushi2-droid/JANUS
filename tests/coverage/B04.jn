@@ -1,0 +1,8 @@
+fn main() {
+    let n = read_int()
+    let mut total = 0
+    for i in 0..n {
+        total = total + read_int()
+    }
+    print(to_f64(total) / to_f64(n))
+}

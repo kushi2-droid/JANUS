@@ -1,0 +1,9 @@
+import "args"
+
+fn main() {
+    let items = args.all()
+    print(len(items))
+    for item in items {
+        print(item)
+    }
+}

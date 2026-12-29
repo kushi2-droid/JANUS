@@ -1,0 +1,82 @@
+import "files"
+import "json"
+import "strings"
+
+struct Task {
+    id: i64
+    title: String
+    done: bool
+}
+
+fn to_node(t: Task) -> json.Json {
+    let mut obj: Map<String, json.Json> = map_new()
+    map_set(obj, "id", json.Json.Num(to_f64(t.id)))
+    map_set(obj, "title", json.Json.Str(t.title))
+    map_set(obj, "done", json.Json.Bool(t.done))
+    return json.Json.Obj(obj)
+}
+
+fn save(path: String, tasks: [Task]) -> Result<bool, String> {
+    let mut arr: [json.Json] = []
+    for t in tasks {
+        push(arr, to_node(t))
+    }
+    return files.write(path, json.stringify_json(json.Json.Arr(arr)))
+}
+
+fn main() {
+    let path = "p02_todo.json"
+    let mut tasks: [Task] = []
+    let n = read_int()
+    for i in 0..n {
+        match files.line() {
+            ok(raw) => {
+                let parts = strings.split(strings.trim(raw), " ")
+                let cmd = parts[0]
+                if cmd == "add" {
+                    let id = len(tasks) + 1
+                    push(tasks, Task { id: id, title: parts[1], done: false })
+                    let _s1 = save(path, tasks)
+                } else if cmd == "done" {
+                    match strings.parse_i64(parts[1]) {
+                        ok(tid) => {
+                            let mut next: [Task] = []
+                            for t1 in tasks {
+                                if t1.id == tid {
+                                    push(next, Task { id: t1.id, title: t1.title, done: true })
+                                } else {
+                                    push(next, t1)
+                                }
+                            }
+                            tasks = next
+                            let _s2 = save(path, tasks)
+                        }
+                        err(e) => print(e)
+                    }
+                } else if cmd == "del" {
+                    match strings.parse_i64(parts[1]) {
+                        ok(did) => {
+                            let mut rem: [Task] = []
+                            for t2 in tasks {
+                                if t2.id != did {
+                                    push(rem, t2)
+                                }
+                            }
+                            tasks = rem
+                            let _s3 = save(path, tasks)
+                        }
+                        err(e) => print(e)
+                    }
+                } else if cmd == "list" {
+                    for t3 in tasks {
+                        if t3.done print("[x] {t3.id}: {t3.title}") else print("[ ] {t3.id}: {t3.title}")
+                    }
+                }
+            }
+            err(_) => {
+                break
+            }
+        }
+    }
+    print(files.exists(path))
+}

@@ -1,0 +1,16 @@
+import "csv"
+import "files"
+
+fn main() {
+    let rows = [["item", "note"], ["pen", "blue, fine"], ["pad", "ruled"]]
+    let encoded = csv.format_csv(rows)
+    match files.write("items.csv", encoded) {
+        ok(_) => {
+            match files.read("items.csv") {
+                ok(saved) => print(saved)
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

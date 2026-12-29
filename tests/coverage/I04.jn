@@ -1,0 +1,26 @@
+import "files"
+
+fn main() {
+    let w1 = files.write("src.txt", "copy me\n123")
+    match w1 {
+        ok(_) => {
+            match files.read("src.txt") {
+                ok(data) => {
+                    match files.write("dst.txt", data) {
+                        ok(_) => {
+                            match files.read("dst.txt") {
+                                ok(copied) => {
+                                    if copied == data print("bytes: {len(copied)}") else print("mismatch")
+                                }
+                                err(e) => print(e)
+                            }
+                        }
+                        err(e) => print(e)
+                    }
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

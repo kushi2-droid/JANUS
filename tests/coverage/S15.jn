@@ -1,0 +1,6 @@
+fn main() {
+    let n = read_int()
+    let s = "{n}"
+    print(s)
+    print(len(s))
+}

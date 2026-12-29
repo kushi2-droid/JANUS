@@ -272,8 +272,44 @@ fn stringify_array(items: [Json]) -> String {
     return out + "]"
 }
 
+fn j_str_less(a: String, b: String) -> bool {
+    let na = len(a)
+    let nb = len(b)
+    let mut limit = na
+    if nb < limit {
+        limit = nb
+    }
+    let mut i = 0
+    while i < limit {
+        let ca = char_to_i64(char_at(a, i))
+        let cb = char_to_i64(char_at(b, i))
+        if ca < cb return true
+        if ca > cb return false
+        i = i + 1
+    }
+    return na < nb
+}
+
+fn j_sort_keys(xs: [String]) -> [String] {
+    let mut out: [String] = []
+    for x in xs {
+        push(out, x)
+    }
+    let n = len(out)
+    for i in 1..n {
+        let key = out[i]
+        let mut j = i - 1
+        while j >= 0 and j_str_less(key, out[j]) {
+            out[j + 1] = out[j]
+            j = j - 1
+        }
+        out[j + 1] = key
+    }
+    return out
+}
+
 fn stringify_object(obj: Map<String, Json>) -> String {
-    let keys = map_keys(obj)
+    let keys = j_sort_keys(map_keys(obj))
     let mut out = "{{"
     let n = len(keys)
     for i in 0..n {

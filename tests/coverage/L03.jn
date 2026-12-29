@@ -1,0 +1,16 @@
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let target = read_int()
+    let mut idx = -1
+    for j in 0..n {
+        if xs[j] == target {
+            idx = j
+            break
+        }
+    }
+    print(idx)
+}

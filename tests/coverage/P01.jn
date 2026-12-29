@@ -1,0 +1,40 @@
+import "files"
+import "strings"
+
+fn calc(op: String, a: f64, b: f64) -> Result<f64, String> {
+    if op == "+" return ok(a + b)
+    if op == "-" return ok(a - b)
+    if op == "*" return ok(a * b)
+    if op == "/" {
+        if b == 0.0 return err("division by zero")
+        return ok(a / b)
+    }
+    return err("unknown operator")
+}
+
+fn main() {
+    match files.line() {
+        ok(line) => {
+            let parts = strings.split(strings.trim(line), " ")
+            if len(parts) != 3 {
+                print("error: expected 'a op b'")
+                return
+            }
+            match strings.parse_i64(parts[0]) {
+                ok(a) => {
+                    match strings.parse_i64(parts[2]) {
+                        ok(b) => {
+                            match calc(parts[1], to_f64(a), to_f64(b)) {
+                                ok(res) => print(res)
+                                err(e) => print("error: " + e)
+                            }
+                        }
+                        err(e) => print("error: " + e)
+                    }
+                }
+                err(e) => print("error: " + e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

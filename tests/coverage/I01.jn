@@ -1,0 +1,15 @@
+import "files"
+
+fn main() {
+    match files.write("out.txt", "hello\nworld\n") {
+        ok(_) => {
+            match files.read("out.txt") {
+                ok(content) => {
+                    if content == "hello\nworld\n" print("ok") else print("mismatch")
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

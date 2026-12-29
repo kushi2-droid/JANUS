@@ -1,0 +1,13 @@
+fn main() {
+    let a = read_int()
+    let b = read_int()
+    let c = read_int()
+    let mut m = a
+    if b > m {
+        m = b
+    }
+    if c > m {
+        m = c
+    }
+    print(m)
+}

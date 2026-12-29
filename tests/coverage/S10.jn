@@ -1,0 +1,21 @@
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(sep) => {
+            let n = read_int()
+            let mut parts: [String] = []
+            for i in 0..n {
+                match files.line() {
+                    ok(item) => push(parts, item)
+                    err(_) => {
+                        break
+                    }
+                }
+            }
+            print(strings.join(parts, sep))
+        }
+        err(e) => print(e)
+    }
+}

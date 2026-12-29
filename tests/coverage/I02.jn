@@ -1,0 +1,14 @@
+import "files"
+
+fn main() {
+    let w = files.write("read_me.txt", "alpha\nbeta")
+    match w {
+        ok(_) => {
+            match files.read("read_me.txt") {
+                ok(content) => print(content)
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

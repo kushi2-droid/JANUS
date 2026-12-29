@@ -1,0 +1,27 @@
+import "files"
+
+struct Student {
+    name: String
+    score: i64
+}
+
+fn main() {
+    let n = read_int()
+    let mut list: [Student] = []
+    for i in 0..n {
+        match files.line() {
+            ok(name) => {
+                let score = read_int()
+                push(list, Student { name: name, score: score })
+            }
+            err(_) => {
+                break
+            }
+        }
+    }
+    let mut total = 0
+    for st in list {
+        total = total + st.score
+    }
+    print(to_f64(total) / to_f64(len(list)))
+}

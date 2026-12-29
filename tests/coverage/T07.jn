@@ -1,0 +1,22 @@
+import "files"
+
+fn find_val(keys: [String], vals: [i64], query: String) -> i64? {
+    for i in 0..len(keys) {
+        if keys[i] == query return vals[i]
+    }
+    return none
+}
+
+fn main() {
+    match files.line() {
+        ok(q) => {
+            let keys = ["alpha", "beta", "gamma"]
+            let vals = [10, 20, 30]
+            match find_val(keys, vals, q) {
+                some(v) => print(v)
+                none => print("none")
+            }
+        }
+        err(e) => print(e)
+    }
+}

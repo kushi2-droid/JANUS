@@ -1,0 +1,14 @@
+fn add(a: i64, b: i64) -> i64 {
+    return a + b
+}
+
+fn mul(a: i64, b: i64) -> i64 {
+    return a * b
+}
+
+fn main() {
+    let a = read_int()
+    let b = read_int()
+    print(add(a, b))
+    print(mul(a, b))
+}

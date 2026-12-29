@@ -1,0 +1,25 @@
+import "csv"
+import "files"
+
+fn main() {
+    let w = files.write("people.csv", "name,role\nAda,engineer\nGrace,admiral\n")
+    match w {
+        ok(_) => {
+            match files.read("people.csv") {
+                ok(raw) => {
+                    match csv.parse_csv(raw) {
+                        ok(rows) => {
+                            for i in 1..len(rows) {
+                                let row = rows[i]
+                                print("{row[0]}: {row[1]}")
+                            }
+                        }
+                        err(e) => print(e)
+                    }
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

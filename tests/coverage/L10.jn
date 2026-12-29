@@ -1,0 +1,16 @@
+fn main() {
+    let n = read_int()
+    let mut out = ""
+    let mut first = true
+    for i in 0..n {
+        let v = read_int()
+        if v % 2 == 0 {
+            if not first {
+                out = out + " "
+            }
+            out = out + "{v}"
+            first = false
+        }
+    }
+    print(out)
+}

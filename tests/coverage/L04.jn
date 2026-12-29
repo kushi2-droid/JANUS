@@ -1,0 +1,23 @@
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let target = read_int()
+    let mut lo = 0
+    let mut hi = n - 1
+    let mut idx = -1
+    while lo <= hi {
+        let mid = lo + (hi - lo) / 2
+        if xs[mid] == target {
+            idx = mid
+            break
+        } else if xs[mid] < target {
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    print(idx)
+}

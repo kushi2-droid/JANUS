@@ -1,0 +1,57 @@
+import "files"
+import "strings"
+
+enum State {
+    Idle
+    Running
+    Paused
+    Stopped
+}
+
+fn idle_step(ev: String) -> State {
+    if ev == "start" return State.Running
+    return State.Idle
+}
+
+fn running_step(ev: String) -> State {
+    if ev == "pause" return State.Paused
+    if ev == "stop" return State.Stopped
+    return State.Running
+}
+
+fn paused_step(ev: String) -> State {
+    if ev == "resume" return State.Running
+    if ev == "stop" return State.Stopped
+    return State.Paused
+}
+
+fn step(st: State, ev: String) -> State {
+    return match st {
+        State.Idle => idle_step(ev)
+        State.Running => running_step(ev)
+        State.Paused => paused_step(ev)
+        State.Stopped => State.Stopped
+    }
+}
+
+fn state_name(st: State) -> String {
+    return match st {
+        State.Idle => "Idle"
+        State.Running => "Running"
+        State.Paused => "Paused"
+        State.Stopped => "Stopped"
+    }
+}
+
+fn main() {
+    match files.line() {
+        ok(line) => {
+            let mut st = State.Idle
+            for ev in strings.split(line, " ") {
+                st = step(st, ev)
+            }
+            print(state_name(st))
+        }
+        err(e) => print(e)
+    }
+}

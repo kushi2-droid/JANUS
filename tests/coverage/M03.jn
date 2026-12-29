@@ -1,0 +1,31 @@
+import "collections" as col
+import "files"
+import "strings"
+
+fn main() {
+    let n = read_int()
+    let mut book: Map<String, String> = map_new()
+    for i in 0..n {
+        match files.line() {
+            ok(entry) => {
+                let parts = strings.split(entry, " ")
+                let cmd = parts[0]
+                if cmd == "del" {
+                    map_remove(book, parts[1])
+                } else if len(parts) >= 2 {
+                    map_set(book, parts[0], parts[1])
+                }
+            }
+            err(_) => {
+                break
+            }
+        }
+    }
+    let keys = col.sort_strings(map_keys(book))
+    for k in keys {
+        match map_get(book, k) {
+            some(num) => print("{k}: {num}")
+            none => {}
+        }
+    }
+}

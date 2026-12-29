@@ -1,0 +1,16 @@
+fn main() {
+    let n = read_int()
+    let mut xs: [i64] = []
+    for i in 0..n {
+        push(xs, read_int())
+    }
+    let k = read_int() % n
+    let mut out = ""
+    for j in 0..n {
+        if j > 0 {
+            out = out + " "
+        }
+        out = out + "{xs[(j + k) % n]}"
+    }
+    print(out)
+}

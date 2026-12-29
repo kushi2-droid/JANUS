@@ -1,0 +1,27 @@
+import "files"
+import "strings"
+
+fn main() {
+    let w = files.write("stats.txt", "one two three\nfour five\n")
+    match w {
+        ok(_) => {
+            match files.read("stats.txt") {
+                ok(content) => {
+                    let raw_lines = strings.split(strings.trim(content), "\n")
+                    let mut words = 0
+                    for ln in raw_lines {
+                        for tok in strings.split(strings.trim(ln), " ") {
+                            if len(tok) > 0 {
+                                words = words + 1
+                            }
+                        }
+                    }
+                    print("lines: {len(raw_lines)}")
+                    print("words: {words}")
+                }
+                err(e) => print(e)
+            }
+        }
+        err(e) => print(e)
+    }
+}

@@ -1,0 +1,27 @@
+import "collections" as col
+import "files"
+import "strings"
+
+fn main() {
+    match files.line() {
+        ok(text) => {
+            let words = strings.split(strings.trim(text), " ")
+            let mut counts: Map<String, i64> = map_new()
+            for w in words {
+                if len(w) == 0 continue
+                match map_get(counts, w) {
+                    some(c) => map_set(counts, w, c + 1)
+                    none => map_set(counts, w, 1)
+                }
+            }
+            let sorted = col.sort_strings(map_keys(counts))
+            for k in sorted {
+                match map_get(counts, k) {
+                    some(v) => print("{k}: {v}")
+                    none => {}
+                }
+            }
+        }
+        err(e) => print(e)
+    }
+}

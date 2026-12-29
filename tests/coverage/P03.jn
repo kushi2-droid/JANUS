@@ -1,0 +1,33 @@
+struct Account {
+    owner: String
+    balance: i64
+}
+
+impl Account {
+    fn deposit(mut self, amount: i64) {
+        self.balance = self.balance + amount
+    }
+    fn withdraw(mut self, amount: i64) -> Result<i64, String> {
+        if amount > self.balance return err("insufficient funds")
+        self.balance = self.balance - amount
+        return ok(self.balance)
+    }
+}
+
+fn main() {
+    let mut alice = Account { owner: "Alice", balance: 100 }
+    let mut bob = Account { owner: "Bob", balance: 50 }
+    alice.deposit(40)
+    match alice.withdraw(60) {
+        ok(_) => {
+            bob.deposit(60)
+            print("alice: {alice.balance}")
+            print("bob: {bob.balance}")
+        }
+        err(e) => print("rejected: {e}")
+    }
+    match bob.withdraw(500) {
+        ok(_) => print("bad")
+        err(e) => print("rejected: {e}")
+    }
+}

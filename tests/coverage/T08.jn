@@ -1,0 +1,30 @@
+interface Printable {
+    fn show(self) -> String
+}
+
+struct User {
+    name: String
+}
+
+struct Score {
+    points: i64
+}
+
+impl Printable for User {
+    fn show(self) -> String {
+        return "user:{self.name}"
+    }
+}
+
+impl Printable for Score {
+    fn show(self) -> String {
+        return "score:{self.points}"
+    }
+}
+
+fn main() {
+    let items: [Printable] = [User { name: "ada" }, Score { points: 42 }]
+    for item in items {
+        print(item.show())
+    }
+}

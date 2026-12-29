@@ -1,0 +1,19 @@
+import "files"
+
+struct Student {
+    name: String
+    age: i64
+    grade: f64
+}
+
+fn main() {
+    match files.line() {
+        ok(name) => {
+            let age = read_int()
+            let grade = to_f64(read_int())
+            let s = Student { name: name, age: age, grade: grade }
+            print("{s.name} ({s.age}) grade={s.grade}")
+        }
+        err(e) => print(e)
+    }
+}
