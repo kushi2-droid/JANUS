@@ -27,6 +27,7 @@ RUNTIME_SOURCES = [
     RUNTIME_DIR / "jn_map.c",
     RUNTIME_DIR / "jn_term.c",
     RUNTIME_DIR / "jn_fs.c",
+    RUNTIME_DIR / "jn_game.c",
 ]
 
 
@@ -107,9 +108,14 @@ def _compile_c_to_exe(
         ]
         for inc in include_dirs or []:
             cmd.append(f"-I{inc}")
+        use_raylib = "raylib" in (link_libs or [])
+        if not use_raylib:
+            cmd.append("-DJN_GAME_HEADLESS")
         cmd.extend([str(c_file), *[str(s) for s in RUNTIME_SOURCES], "-o", str(output_exe)])
         for lib in link_libs or []:
             cmd.append(f"-l{lib}")
+        if use_raylib and os.name == "nt":
+            cmd.extend(["-lopengl32", "-lgdi32", "-lwinmm"])
         if os.name != "nt":
             cmd.append("-lm")
         result = subprocess.run(cmd, capture_output=True, text=True)
