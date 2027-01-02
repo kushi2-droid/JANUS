@@ -1,0 +1,78 @@
+// P05: 2D Game (raylib / headless stub in CI)
+import "game"
+
+fn clamp_f(v: f64, lo: f64, hi: f64) -> f64 {
+    if v < lo return lo
+    if v > hi return hi
+    return v
+}
+
+fn check_and_unload_sound(r: Result<game.Sound, String>) -> bool {
+    match r {
+        ok(s) => {
+            game.unload_sound(s)
+            return true
+        },
+        err(_) => {
+            return false
+        },
+    }
+    return false
+}
+
+fn main() {
+    game.open_window(800, 500, "Pong P05")
+    game.set_fps(60)
+    game.init_audio()
+
+    let snd_res = game.load_sound("bounce.wav")
+    let has_snd = check_and_unload_sound(snd_res)
+
+    let mut left_y = 208.0
+    let mut right_y = 208.0
+    let mut ball_x = 400.0
+    let mut ball_y = 250.0
+    let mut ball_vx = 300.0
+    let mut ball_vy = 140.0
+    let mut frames = 0
+
+    while not game.should_close() {
+        let dt = game.delta_time()
+        if game.is_key_down(game.key_w()) {
+            left_y = left_y - 300.0 * dt
+        }
+        if game.is_key_down(game.key_s()) {
+            left_y = left_y + 300.0 * dt
+        }
+        left_y = clamp_f(left_y, 8.0, 408.0)
+        if ball_y < right_y + 42.0 {
+            right_y = right_y - 250.0 * dt
+        } else {
+            right_y = right_y + 250.0 * dt
+        }
+        right_y = clamp_f(right_y, 8.0, 408.0)
+        ball_x = ball_x + ball_vx * dt
+        ball_y = ball_y + ball_vy * dt
+        if ball_y <= 8.0 or ball_y >= 492.0 {
+            ball_vy = -ball_vy
+        }
+        if ball_x <= 46.0 or ball_x >= 754.0 {
+            ball_vx = -ball_vx
+        }
+
+        game.begin_draw()
+        game.clear(game.slate())
+        game.draw_rect(32, to_i64(left_y), 14, 84, game.amber())
+        game.draw_rect(754, to_i64(right_y), 14, 84, game.teal())
+        game.draw_circle(to_i64(ball_x), to_i64(ball_y), 8.0, game.white())
+        game.draw_text("P05", 376, 20, 24, game.white())
+        game.end_draw()
+        frames = frames + 1
+    }
+
+    let mx = game.mouse_x()
+    let my = game.mouse_y()
+    game.close_audio()
+    game.close_window()
+    print("frames={frames} sound={has_snd} mouse={mx},{my}")
+}

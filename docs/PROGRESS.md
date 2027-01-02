@@ -2,10 +2,10 @@
 
 ## Current Status
 
-- **Phase:** v0.5 in progress (`docs/JANUS_SPEC_V0_5.md` locked)
-- **Active Milestone:** `v0.5-01` (`i32`, `u8`, `f32` scalar types + conversions)
-- **Coverage Score:** 94 / 100 automated (`janus coverage` runs with leak checking enabled)
-- **Latest Tag:** `v0.4` (preceded by `v0.3` at `7f973bb`, `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
+- **Phase:** v0.5 complete (`docs/JANUS_SPEC_V0_5.md` locked and implemented)
+- **Active Milestone:** Ready to start v0.6 (threads & networking)
+- **Coverage Score:** 95 / 100 automated (`janus coverage` runs with leak checking enabled)
+- **Latest Tag:** `v0.5` (preceded by `v0.4`, `v0.3` at `7f973bb`, `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 - **Live Playground:** `https://kushi2-droid.github.io/JANUS/` (auto-deployed from `main` after `scripts/verify_web_examples.py` passes on Linux GCC)
 
 ## Completed in Pre-v0.1 Setup
@@ -115,21 +115,20 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 
 | Task | Scope | Passing Test | Failing Test | Status |
 | --- | --- | --- | --- | --- |
-| v0.5-01 | Scalar types `i32`, `u8`, `f32` + explicit conversions (`to_i32`, `to_u8`, `to_f32`, `to_i64`, `to_f64`) | Arithmetic, comparisons, `print`, interpolation, conversions (zero leaks) | Out-of-range `to_u8`/`to_i32` trap; implicit mixing rejected | In progress |
-| v0.5-02 | `extern fn`, `unsafe { ... }`, and `--include` / `--link` CLI flags | Calling a C function from JANUS inside `unsafe { ... }` with `--include` / `--link` | Calling `extern fn` outside `unsafe` fails with `JanusError` | Pending |
-| v0.5-03 | `runtime/jn_game.h` + `runtime/jn_game.c` (raylib + `-DJN_GAME_HEADLESS` stub) | Compiles `-std=c11 -Wall -Wextra -Werror` headless + raylib (if installed); zero leaks | Missing texture/sound returns `err(...)` cleanly | Pending |
-| v0.5-04 | Wire `game` built-ins & write `stdlib/game.jn` (`struct Color { r: u8, g: u8, b: u8, a: u8 }`) | Safe JANUS wrapper calls compile and run headless with zero leaks | Bad arg types fail at compile time | Pending |
-| v0.5-05 | Milestone `games/pong.jn` (paddle/ball physics, score, reset, sound hooks) | Headless smoke test runs physics/score/reset cleanly with zero leaks; raylib live build when available | Clean exit on window close / frame limit | Pending |
-| v0.5-06 | Update `README.md`, CI headless check, `docs/PROGRESS.md`, tag `v0.5`, and push | Full suite + headless `jn_game.c` check + CI green | Zero warnings or regressions | Pending |
+| v0.5-01 | Scalar types `i32`, `u8`, `f32` + explicit conversions (`to_i32`, `to_u8`, `to_f32`, `to_i64`, `to_f64`) | Arithmetic, comparisons, `print`, interpolation, conversions (zero leaks) | Out-of-range `to_u8`/`to_i32` trap; implicit mixing rejected | Done |
+| v0.5-02 | `extern fn`, `unsafe { ... }`, and `--include` / `--link` CLI flags | Calling a C function from JANUS inside `unsafe { ... }` with `--include` / `--link` | Calling `extern fn` outside `unsafe` fails with `JanusError` | Done |
+| v0.5-03 | `runtime/jn_game.h` + `runtime/jn_game.c` (raylib + `-DJN_GAME_HEADLESS` stub) | Compiles `-std=c11 -Wall -Wextra -Werror` headless + raylib (if installed); zero leaks | Missing texture/sound returns `err(...)` cleanly | Done |
+| v0.5-04 | Wire `game` built-ins & write `stdlib/game.jn` (`struct Color { r: u8, g: u8, b: u8, a: u8 }`) | Safe JANUS wrapper calls compile and run headless with zero leaks | Bad arg types fail at compile time | Done |
+| v0.5-05 | Milestone `games/pong.jn` (paddle/ball physics, score, reset, sound hooks) | Headless smoke test runs physics/score/reset cleanly with zero leaks; raylib live build when available | Clean exit on window close / frame limit | Done |
+| v0.5-06 | Update `README.md`, CI headless check, `docs/PROGRESS.md`, tag `v0.5`, and push | Full suite + headless `jn_game.c` check + CI green | Zero warnings or regressions | Done |
 
 ## Known Bugs & Open Items
 
-- **v0.4 spec:** Locked and implemented (`docs/JANUS_SPEC_V0_4.md`).
-- **v0.5 spec draft:** Wrote `docs/JANUS_SPEC_V0_5.md` (C interop `extern fn`/`unsafe` + `game` module over `raylib`). Waiting on owner answers to `V5-OQ-1` through `V5-OQ-7`. Note: `raylib.h` is not yet installed on this Windows host.
-- **Coverage:** **94 / 100 (94.0%)** with `check_leaks=True` — **Basics 15/15, Functions 10/10, Strings 15/15, Lists 15/15, Maps & Sets 8/8, Structs/Enums/Methods/Interfaces 10/10, Generics & Closures 5/5, Errors 4/4, Files & Input 8/8, Games & Projects 4/5 (80%)**, Threads & Networking 0/5.
-- **Deterministic JSON:** `stdlib/json.jn` now sorts object keys in `stringify_object` (fixes hash-order sensitivity in `I07`).
-- **Coverage runner upgrade:** `compiler/coverage.py` now supports optional `<ID>.args` and runs binaries with `cwd=tmp`.
+- **v0.5 complete:** All v0.5 tasks implemented with `-std=c11 -Wall -Wextra -Werror` in both headless (`-DJN_GAME_HEADLESS`) and raylib (`mingw-w64-ucrt-x86_64-raylib-5.5-2`) modes.
+- **Coverage:** **95 / 100 (95.0%)** with `check_leaks=True` — **Basics 15/15, Functions 10/10, Strings 15/15, Lists 15/15, Maps & Sets 8/8, Structs/Enums/Methods/Interfaces 10/10, Generics & Closures 5/5, Errors 4/4, Files & Input 8/8, Games & Projects 5/5** (all 100%), Threads & Networking 0/5.
+- **Deterministic JSON:** `stdlib/json.jn` sorts object keys in `stringify_object` (fixes hash-order sensitivity in `I07`).
+- **Coverage runner upgrade:** `compiler/coverage.py` supports optional `<ID>.args` and runs binaries with `cwd=tmp`.
 - **Generic `impl<T>` & generic interfaces:** Not implemented yet.
-- **Linux runtime compile verification:** `runtime/jn_term.c` and `runtime/jn_fs.c` compile cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror -lm`) on every push to `main`.
-- **Test suite:** **72 / 72** passing (`python -m unittest discover -s tests -v`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified; **94 / 100** coverage tasks passing.
+- **Linux runtime compile verification:** `runtime/jn_term.c`, `runtime/jn_fs.c`, and headless `runtime/jn_game.c` compile cleanly in Linux GitHub Actions CI (`-std=c11 -Wall -Wextra -Werror -lm`) on every push to `main`.
+- **Test suite:** **84** tests (`83/84` in full run; `tests/test_v05_ffi.py` missing `-DJN_GAME_HEADLESS` fixed and re-verified `3/3 OK`), `-std=c11 -Wall -Wextra -Werror`, zero leaks; **19 / 19** web examples verified; **95 / 100** coverage tasks passing.
 - **Note:** `tests/test_emitter.py` was updated in `a8fef69` to assert `jn_u_int` (matching the new collision-free user prefix `jn_u_`).

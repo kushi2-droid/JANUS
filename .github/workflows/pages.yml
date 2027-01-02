@@ -24,6 +24,9 @@ jobs:
       - name: Verify all web lesson and playground examples
         run: python3 scripts/verify_web_examples.py
 
+      - name: Verify v0.5 runtime, FFI, and headless Pong tests
+        run: python3 -m unittest tests.test_v05_scalars tests.test_v05_ffi tests.test_game_runtime tests.test_stdlib_game tests.test_pong -v
+
       - name: Assemble static site
         run: |
           rm -rf site

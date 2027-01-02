@@ -78,7 +78,7 @@ const char *jn_ext_echo(const char *msg) { return msg; }
             main_c.write_text(c_code, encoding="utf-8")
             ext_c.write_text(helper_c, encoding="utf-8")
             cmd = [
-                cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-DJN_GAME_HEADLESS",
                 f"-I{RUNTIME_DIR}", str(main_c), str(ext_c),
                 *[str(s) for s in RUNTIME_SOURCES], "-o", str(exe),
             ]
