@@ -2,8 +2,8 @@
 
 ## Current Status
 
-- **Phase:** v0.4 complete (tagged `v0.4`) + coverage **94 / 100**
-- **Active Milestone:** `docs/JANUS_SPEC_V0_5.md` drafted — awaiting owner approval on `V5-OQ-1`..`V5-OQ-7` (`raylib.h` not yet installed)
+- **Phase:** v0.5 in progress (`docs/JANUS_SPEC_V0_5.md` locked)
+- **Active Milestone:** `v0.5-01` (`i32`, `u8`, `f32` scalar types + conversions)
 - **Coverage Score:** 94 / 100 automated (`janus coverage` runs with leak checking enabled)
 - **Latest Tag:** `v0.4` (preceded by `v0.3` at `7f973bb`, `v0.2` at `3b9d886`, `v0.1` at `bbbdf67`), remote: `https://github.com/kushi2-droid/JANUS`
 - **Live Playground:** `https://kushi2-droid.github.io/JANUS/` (auto-deployed from `main` after `scripts/verify_web_examples.py` passes on Linux GCC)
@@ -110,6 +110,17 @@ All open questions were resolved before v0.1 implementation; see `docs/JANUS_LAN
 | v0.4-06 | Expand `tests/coverage/` for v0.4-unlocked tasks | 19 new coverage programs pass with `check_leaks=True` (**36 / 100**) | Zero weakened/altered frozen tasks | Done |
 | v0.4-07 | Milestone `examples/todo.jn` (JSON-backed: `add`, `list`, `done`, `delete`) | Full CRUD cycle persisted across runs with zero leaks (native + browser FS) | Invalid command or unknown ID prints clear error message | Done |
 | v0.4-08 | Update Playground (`web/`), `README.md`, `docs/PROGRESS.md`, verify all tests & tag `v0.4` | Full suite, web examples, coverage report all green | Zero regressions or compiler warnings | Done |
+
+## v0.5 Task-by-Task Plan
+
+| Task | Scope | Passing Test | Failing Test | Status |
+| --- | --- | --- | --- | --- |
+| v0.5-01 | Scalar types `i32`, `u8`, `f32` + explicit conversions (`to_i32`, `to_u8`, `to_f32`, `to_i64`, `to_f64`) | Arithmetic, comparisons, `print`, interpolation, conversions (zero leaks) | Out-of-range `to_u8`/`to_i32` trap; implicit mixing rejected | In progress |
+| v0.5-02 | `extern fn`, `unsafe { ... }`, and `--include` / `--link` CLI flags | Calling a C function from JANUS inside `unsafe { ... }` with `--include` / `--link` | Calling `extern fn` outside `unsafe` fails with `JanusError` | Pending |
+| v0.5-03 | `runtime/jn_game.h` + `runtime/jn_game.c` (raylib + `-DJN_GAME_HEADLESS` stub) | Compiles `-std=c11 -Wall -Wextra -Werror` headless + raylib (if installed); zero leaks | Missing texture/sound returns `err(...)` cleanly | Pending |
+| v0.5-04 | Wire `game` built-ins & write `stdlib/game.jn` (`struct Color { r: u8, g: u8, b: u8, a: u8 }`) | Safe JANUS wrapper calls compile and run headless with zero leaks | Bad arg types fail at compile time | Pending |
+| v0.5-05 | Milestone `games/pong.jn` (paddle/ball physics, score, reset, sound hooks) | Headless smoke test runs physics/score/reset cleanly with zero leaks; raylib live build when available | Clean exit on window close / frame limit | Pending |
+| v0.5-06 | Update `README.md`, CI headless check, `docs/PROGRESS.md`, tag `v0.5`, and push | Full suite + headless `jn_game.c` check + CI green | Zero warnings or regressions | Pending |
 
 ## Known Bugs & Open Items
 

@@ -1,17 +1,14 @@
-# JANUS Language Specification — v0.5 (Draft)
+# JANUS Language Specification — v0.5
 
-Status: **Draft — awaiting owner approval before v0.5 implementation.**
+Status: **Approved — locked for v0.5.**
 
-This specification extends v0.1–v0.4 with the **v0.5** scope from `SKILL.md`:
+This specification extends v0.1–v0.4 with the locked **v0.5** scope from `SKILL.md`:
 
-- Calling C functions from JANUS (explicit, clearly marked FFI boundary)
-- Fixed-width numeric / systems interop types reserved in `SKILL.md` (`i8`, `i16`, `i32`, `u8`, `u16`, `u32`, `u64`, `f32`, `usize`)
-- A `game` module over **raylib** (window, drawing, sprites, keyboard, mouse, sound)
-- Milestone: **playable 2D game with graphics and sound** (coverage task `P05`)
-
-> **Host finding (checked 2026-12-29):** `raylib.h` is **not** currently installed at `C:\msys64\ucrt64\include\raylib.h` or `C:\raylib\include\raylib.h` on this Windows host. GCC 16.1.0 (MSYS2 UCRT64) is installed; raylib can be installed via `pacman -S mingw-w64-ucrt-x86_64-raylib` (see `V5-OQ-1`).
-
-Do not start coding v0.5 until `V5-OQ-1` through `V5-OQ-7` below are approved.
+- Calling C functions from JANUS via `extern fn` inside `unsafe { ... }` blocks, with `--include` / `--link` CLI flags
+- C-interop scalar types: `i32`, `u8`, and `f32` (explicit conversions)
+- A safe `game` module (`stdlib/game.jn` + `runtime/jn_game.h/.c`) over **raylib** using `struct Color { r: u8, g: u8, b: u8, a: u8 }`
+- Headless stub backend (`-DJN_GAME_HEADLESS`) for CI compilation and leak checks
+- Milestone: **playable 2D Pong game** (`games/pong.jn`, coverage task `P05`)
 
 ---
 
@@ -50,12 +47,12 @@ All resource handles (`Texture`, `Sound`) are ARC-managed or explicitly unloadab
 
 ---
 
-## 3. Open Questions (Require Owner Approval Before Coding)
+## 3. Locked Design Decisions (V5-OQ-1 through V5-OQ-7)
 
-- **V5-OQ-1 (raylib installation):** Should we install `mingw-w64-ucrt-x86_64-raylib` via MSYS2 `pacman`, vendor prebuilt raylib headers/libs, or target a different path?
-- **V5-OQ-2 (`extern fn` syntax):** Confirm `extern fn name(a: Type) -> Ret` with optional `extern "header.h" fn ...` or CLI `--include`/`--link` flags.
-- **V5-OQ-3 (`unsafe` scope):** Require `unsafe { ... }` around all `extern fn` calls, while keeping `stdlib/game.jn` wrappers safe to call from normal JANUS code?
-- **V5-OQ-4 (C-interop primitive types):** Add all reserved scalar types (`i8`, `i16`, `i32`, `u8`, `u16`, `u32`, `u64`, `f32`, `usize`) in v0.5, or start with `i32`/`u8`/`f32` and defer the rest?
-- **V5-OQ-5 (Color representation):** Use a `struct Color { r: i64, g: i64, b: i64, a: i64 }` helper or plain `(r, g, b)` integer parameters in `stdlib/game.jn`?
-- **V5-OQ-6 (Headless testing in CI):** Since GitHub Actions Linux runners have no display/audio device, should CI verify `runtime/jn_game.c` compiles with `-std=c11 -Wall -Wextra -Werror` behind a mock/stub test target while interactive playtesting runs locally?
-- **V5-OQ-7 (Milestone 2D game):** Which 2D game should prove v0.5 (`games/pong.jn`, `games/breakout.jn`, or `games/catcher.jn`)?
+- **V5-OQ-1 (raylib installation):** Install `mingw-w64-ucrt-x86_64-raylib` via MSYS2 `pacman` (`pacman -S mingw-w64-ucrt-x86_64-raylib`), and document the command in `README.md`.
+- **V5-OQ-2 (`extern fn` & link flags):** `extern fn name(a: Type) -> Ret` paired with explicit `--include <dir>` / `--link <lib>` CLI flags.
+- **V5-OQ-3 (`unsafe` boundary):** Require `unsafe { ... }` around all raw `extern fn` calls; keep `stdlib/game.jn` exposing a safe API.
+- **V5-OQ-4 (Scalar types):** Add `i32`, `u8`, and `f32` only in v0.5 (covering raylib's C ABI cleanly).
+- **V5-OQ-5 (Color representation):** Use `struct Color { r: u8, g: u8, b: u8, a: u8 }` plus preset color helpers in `stdlib/game.jn`.
+- **V5-OQ-6 (Headless CI):** Compile `runtime/jn_game.c` against a headless stub/mock backend (`-DJN_GAME_HEADLESS`) in CI while running interactive playtests locally with raylib.
+- **V5-OQ-7 (Milestone `P05`):** Build `games/pong.jn` with paddle/ball physics, scoring, reset state, and bounce/score sound hooks.
