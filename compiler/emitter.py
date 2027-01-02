@@ -549,6 +549,7 @@ class CEmitter:
             '#include "jn_map.h"',
             '#include "jn_term.h"',
             '#include "jn_fs.h"',
+            '#include "jn_game.h"',
             "",
         ]
         main_lines = [
@@ -1750,6 +1751,105 @@ class CEmitter:
             self._emit_line(indent, f"double {t1} = {self._emit_expr(args[1], indent)};")
             res = self._fresh_tmp()
             self._emit_line(indent, f"double {res} = jn_pow({t0}, {t1});")
+            return res
+        # v0.5 game runtime primitives.
+        if name == "game_open_window":
+            tw = self._fresh_tmp()
+            self._emit_line(indent, f"int32_t {tw} = {self._emit_expr(args[0], indent)};")
+            th = self._fresh_tmp()
+            self._emit_line(indent, f"int32_t {th} = {self._emit_expr(args[1], indent)};")
+            tt = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{tt} = {self._emit_expr(args[2], indent)};")
+            self._emit_line(indent, f"jn_game_open_window({tw}, {th}, {tt});")
+            self._emit_line(indent, f"jn_arc_release((JnHeader *){tt});")
+            return ""
+        if name == "game_set_fps":
+            self._emit_line(indent, f"jn_game_set_fps({self._emit_expr(args[0], indent)});")
+            return ""
+        if name == "game_should_close":
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"bool {res} = jn_game_should_close();")
+            return res
+        if name in ("game_close_window", "game_begin_draw", "game_end_draw", "game_init_audio", "game_close_audio"):
+            self._emit_line(indent, f"jn_{name}();")
+            return ""
+        if name == "game_delta_time":
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"float {res} = jn_game_delta_time();")
+            return res
+        if name == "game_clear":
+            tmps = []
+            for a in args:
+                t = self._fresh_tmp()
+                self._emit_line(indent, f"uint8_t {t} = {self._emit_expr(a, indent)};")
+                tmps.append(t)
+            self._emit_line(indent, f"jn_game_clear({', '.join(tmps)});")
+            return ""
+        if name == "game_draw_rect":
+            tmps = []
+            for i, a in enumerate(args):
+                t = self._fresh_tmp()
+                ct = "int32_t" if i < 4 else "uint8_t"
+                self._emit_line(indent, f"{ct} {t} = {self._emit_expr(a, indent)};")
+                tmps.append(t)
+            self._emit_line(indent, f"jn_game_draw_rect({', '.join(tmps)});")
+            return ""
+        if name == "game_draw_circle":
+            tmps = []
+            for i, a in enumerate(args):
+                t = self._fresh_tmp()
+                ct = "int32_t" if i < 2 else ("float" if i == 2 else "uint8_t")
+                self._emit_line(indent, f"{ct} {t} = {self._emit_expr(a, indent)};")
+                tmps.append(t)
+            self._emit_line(indent, f"jn_game_draw_circle({', '.join(tmps)});")
+            return ""
+        if name == "game_draw_text":
+            tt = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{tt} = {self._emit_expr(args[0], indent)};")
+            self._push_temp_scope()
+            self._track_temp(tt, STRING)
+            tmps = [tt]
+            for i, a in enumerate(args[1:]):
+                t = self._fresh_tmp()
+                ct = "int32_t" if i < 3 else "uint8_t"
+                self._emit_line(indent, f"{ct} {t} = {self._emit_expr(a, indent)};")
+                tmps.append(t)
+            self._emit_line(indent, f"jn_game_draw_text({', '.join(tmps)});")
+            self._pop_temp_scope(indent, release=True)
+            return ""
+        if name in ("game_load_texture", "game_load_sound"):
+            assert isinstance(expr_t, ResultTypeVal)
+            w = self._ensure_res(expr_t)
+            t0 = self._fresh_tmp()
+            self._emit_line(indent, f"JnString *{t0} = {self._emit_expr(args[0], indent)};")
+            ok_v = self._fresh_tmp()
+            err_v = self._fresh_tmp()
+            flag = self._fresh_tmp()
+            self._emit_line(indent, f"int32_t {ok_v} = -1;")
+            self._emit_line(indent, f"JnString *{err_v} = NULL;")
+            self._emit_line(indent, f"bool {flag} = jn_{name}({t0}, &{ok_v}, &{err_v});")
+            self._emit_line(indent, f"jn_arc_release((JnHeader *){t0});")
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"{w} {res} = {{ .is_ok = {flag}, .ok_val = {ok_v}, .err_val = {err_v} }};")
+            return res
+        if name == "game_draw_texture":
+            tmps = []
+            for a in args:
+                t = self._fresh_tmp()
+                self._emit_line(indent, f"int32_t {t} = {self._emit_expr(a, indent)};")
+                tmps.append(t)
+            self._emit_line(indent, f"jn_game_draw_texture({', '.join(tmps)});")
+            return ""
+        if name in ("game_unload_texture", "game_play_sound", "game_unload_sound"):
+            self._emit_line(indent, f"jn_{name}({self._emit_expr(args[0], indent)});")
+            return ""
+        if name in ("game_key_down", "game_key_pressed", "game_mouse_pressed"):
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"bool {res} = jn_{name}({self._emit_expr(args[0], indent)});")
+            return res
+        if name in ("game_mouse_x", "game_mouse_y"):
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"int32_t {res} = jn_{name}();")
             return res
 
         # Closure variable call.

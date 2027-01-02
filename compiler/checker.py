@@ -1498,6 +1498,74 @@ class TypeChecker:
             if len(args) != 2 or self._check_expr(args[0]) != F64 or self._check_expr(args[1]) != F64:
                 raise JanusError(call.file, call.line, call.column, "pow expects (f64, f64)")
             return F64
+        # v0.5 game runtime primitives (wrapped safely by stdlib/game.jn).
+        if name == "game_open_window":
+            if len(args) != 3 or self._check_expr(args[0]) != I32 or self._check_expr(args[1]) != I32 or self._check_expr(args[2]) != STRING:
+                raise JanusError(call.file, call.line, call.column, "game_open_window expects (i32, i32, String)")
+            return UNIT
+        if name == "game_set_fps":
+            if len(args) != 1 or self._check_expr(args[0]) != I32:
+                raise JanusError(call.file, call.line, call.column, "game_set_fps expects 1 'i32' argument")
+            return UNIT
+        if name in ("game_should_close", "game_key_down", "game_key_pressed", "game_mouse_pressed"):
+            if name == "game_should_close":
+                if args:
+                    raise JanusError(call.file, call.line, call.column, "game_should_close expects 0 arguments")
+            else:
+                if len(args) != 1 or self._check_expr(args[0]) != I32:
+                    raise JanusError(call.file, call.line, call.column, f"{name} expects 1 'i32' argument")
+            return BOOL
+        if name in ("game_close_window", "game_begin_draw", "game_end_draw", "game_init_audio", "game_close_audio"):
+            if args:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects 0 arguments")
+            return UNIT
+        if name == "game_delta_time":
+            if args:
+                raise JanusError(call.file, call.line, call.column, "game_delta_time expects 0 arguments")
+            return F32
+        if name == "game_clear":
+            if len(args) != 4 or any(self._check_expr(a) != U8 for a in args):
+                raise JanusError(call.file, call.line, call.column, "game_clear expects (u8, u8, u8, u8)")
+            return UNIT
+        if name == "game_draw_rect":
+            if len(args) != 8 or any(self._check_expr(a) != I32 for a in args[:4]) or any(self._check_expr(a) != U8 for a in args[4:]):
+                raise JanusError(call.file, call.line, call.column, "game_draw_rect expects (i32, i32, i32, i32, u8, u8, u8, u8)")
+            return UNIT
+        if name == "game_draw_circle":
+            if (
+                len(args) != 7
+                or self._check_expr(args[0]) != I32
+                or self._check_expr(args[1]) != I32
+                or self._check_expr(args[2]) != F32
+                or any(self._check_expr(a) != U8 for a in args[3:])
+            ):
+                raise JanusError(call.file, call.line, call.column, "game_draw_circle expects (i32, i32, f32, u8, u8, u8, u8)")
+            return UNIT
+        if name == "game_draw_text":
+            if (
+                len(args) != 8
+                or self._check_expr(args[0]) != STRING
+                or any(self._check_expr(a) != I32 for a in args[1:4])
+                or any(self._check_expr(a) != U8 for a in args[4:])
+            ):
+                raise JanusError(call.file, call.line, call.column, "game_draw_text expects (String, i32, i32, i32, u8, u8, u8, u8)")
+            return UNIT
+        if name in ("game_load_texture", "game_load_sound"):
+            if len(args) != 1 or self._check_expr(args[0]) != STRING:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects 1 'String' argument")
+            return ResultTypeVal(I32, STRING)
+        if name == "game_draw_texture":
+            if len(args) != 3 or any(self._check_expr(a) != I32 for a in args):
+                raise JanusError(call.file, call.line, call.column, "game_draw_texture expects (i32, i32, i32)")
+            return UNIT
+        if name in ("game_unload_texture", "game_play_sound", "game_unload_sound"):
+            if len(args) != 1 or self._check_expr(args[0]) != I32:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects 1 'i32' argument")
+            return UNIT
+        if name in ("game_mouse_x", "game_mouse_y"):
+            if args:
+                raise JanusError(call.file, call.line, call.column, f"{name} expects 0 arguments")
+            return I32
 
         # Calling a closure stored in a local variable!
         sym = self._lookup(name)

@@ -812,6 +812,45 @@ class _Runner:
             return float(math.floor(args[0])) if math.isfinite(args[0]) else args[0]
         if name == "ceil":
             return float(math.ceil(args[0])) if math.isfinite(args[0]) else args[0]
+        # v0.5 game runtime primitives (headless stub in browser).
+        if name == "game_open_window":
+            if args[0] <= 0 or args[1] <= 0:
+                raise _RuntimeTrap("open_window: width and height must be positive")
+            self._game_open = True
+            self._game_frames = 0
+            return None
+        if name == "game_set_fps":
+            if args[0] <= 0:
+                raise _RuntimeTrap("set_fps: fps must be positive")
+            return None
+        if name == "game_should_close":
+            if not getattr(self, "_game_open", False) or getattr(self, "_game_frames", 0) >= 120:
+                return True
+            self._game_frames = getattr(self, "_game_frames", 0) + 1
+            return False
+        if name == "game_close_window":
+            self._game_open = False
+            return None
+        if name == "game_delta_time":
+            return 1.0 / 60.0
+        if name in ("game_begin_draw", "game_end_draw", "game_clear", "game_draw_rect", "game_init_audio", "game_close_audio", "game_unload_texture", "game_unload_sound"):
+            return None
+        if name == "game_draw_circle":
+            if args[2] < 0.0:
+                raise _RuntimeTrap("draw_circle: radius cannot be negative")
+            return None
+        if name == "game_draw_text":
+            if args[3] <= 0:
+                raise _RuntimeTrap("draw_text: font size must be positive")
+            return None
+        if name in ("game_load_texture", "game_load_sound"):
+            return _ResVal(False, f"{name} is not available in the browser")
+        if name in ("game_draw_texture", "game_play_sound"):
+            raise _RuntimeTrap(f"{name}: invalid or unloaded handle")
+        if name in ("game_key_down", "game_key_pressed", "game_mouse_pressed"):
+            return False
+        if name in ("game_mouse_x", "game_mouse_y"):
+            return 0
 
         # Extern C functions cannot run inside the browser interpreter.
         if name in self.check.extern_fns:

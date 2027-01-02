@@ -1,0 +1,196 @@
+// stdlib/game.jn — safe 2D game API over raylib (headless stub in CI).
+
+struct Color {
+    r: u8
+    g: u8
+    b: u8
+    a: u8
+}
+
+struct Texture {
+    id: i32
+}
+
+struct Sound {
+    id: i32
+}
+
+fn rgba(r: i64, g: i64, b: i64, a: i64) -> Color {
+    return Color { r: to_u8(r), g: to_u8(g), b: to_u8(b), a: to_u8(a) }
+}
+
+fn rgb(r: i64, g: i64, b: i64) -> Color {
+    return Color { r: to_u8(r), g: to_u8(g), b: to_u8(b), a: to_u8(255) }
+}
+
+fn black() -> Color {
+    return rgb(0, 0, 0)
+}
+
+fn white() -> Color {
+    return rgb(245, 245, 242)
+}
+
+fn red() -> Color {
+    return rgb(214, 72, 68)
+}
+
+fn green() -> Color {
+    return rgb(76, 175, 112)
+}
+
+fn blue() -> Color {
+    return rgb(66, 133, 214)
+}
+
+fn teal() -> Color {
+    return rgb(56, 163, 154)
+}
+
+fn amber() -> Color {
+    return rgb(217, 155, 67)
+}
+
+fn slate() -> Color {
+    return rgb(24, 28, 34)
+}
+
+// Raylib-compatible key and mouse button codes.
+fn key_w() -> i64 {
+    return 87
+}
+
+fn key_s() -> i64 {
+    return 83
+}
+
+fn key_up() -> i64 {
+    return 265
+}
+
+fn key_down() -> i64 {
+    return 264
+}
+
+fn key_escape() -> i64 {
+    return 256
+}
+
+fn key_space() -> i64 {
+    return 32
+}
+
+fn key_r() -> i64 {
+    return 82
+}
+
+fn mouse_left() -> i64 {
+    return 0
+}
+
+fn mouse_right() -> i64 {
+    return 1
+}
+
+// Window and frame loop.
+fn open_window(w: i64, h: i64, title: String) {
+    game_open_window(to_i32(w), to_i32(h), title)
+}
+
+fn set_fps(fps: i64) {
+    game_set_fps(to_i32(fps))
+}
+
+fn should_close() -> bool {
+    return game_should_close()
+}
+
+fn close_window() {
+    game_close_window()
+}
+
+fn delta_time() -> f64 {
+    return to_f64(game_delta_time())
+}
+
+// Drawing.
+fn begin_draw() {
+    game_begin_draw()
+}
+
+fn end_draw() {
+    game_end_draw()
+}
+
+fn clear(c: Color) {
+    game_clear(c.r, c.g, c.b, c.a)
+}
+
+fn draw_rect(x: i64, y: i64, w: i64, h: i64, c: Color) {
+    game_draw_rect(to_i32(x), to_i32(y), to_i32(w), to_i32(h), c.r, c.g, c.b, c.a)
+}
+
+fn draw_circle(x: i64, y: i64, radius: f64, c: Color) {
+    game_draw_circle(to_i32(x), to_i32(y), to_f32(radius), c.r, c.g, c.b, c.a)
+}
+
+fn draw_text(text: String, x: i64, y: i64, size: i64, c: Color) {
+    game_draw_text(text, to_i32(x), to_i32(y), to_i32(size), c.r, c.g, c.b, c.a)
+}
+
+// Textures.
+fn load_texture(path: String) -> Result<Texture, String> {
+    let id = game_load_texture(path)?
+    return ok(Texture { id: id })
+}
+
+fn draw_texture(tex: Texture, x: i64, y: i64) {
+    game_draw_texture(tex.id, to_i32(x), to_i32(y))
+}
+
+fn unload_texture(tex: Texture) {
+    game_unload_texture(tex.id)
+}
+
+// Keyboard and mouse input.
+fn is_key_down(key: i64) -> bool {
+    return game_key_down(to_i32(key))
+}
+
+fn is_key_pressed(key: i64) -> bool {
+    return game_key_pressed(to_i32(key))
+}
+
+fn mouse_x() -> i64 {
+    return to_i64(game_mouse_x())
+}
+
+fn mouse_y() -> i64 {
+    return to_i64(game_mouse_y())
+}
+
+fn is_mouse_pressed(button: i64) -> bool {
+    return game_mouse_pressed(to_i32(button))
+}
+
+// Audio.
+fn init_audio() {
+    game_init_audio()
+}
+
+fn close_audio() {
+    game_close_audio()
+}
+
+fn load_sound(path: String) -> Result<Sound, String> {
+    let id = game_load_sound(path)?
+    return ok(Sound { id: id })
+}
+
+fn play_sound(snd: Sound) {
+    game_play_sound(snd.id)
+}
+
+fn unload_sound(snd: Sound) {
+    game_unload_sound(snd.id)
+}
