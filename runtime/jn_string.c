@@ -66,11 +66,38 @@ JnString *jn_string_from_i64(int64_t value) {
     return jn_string_from_bytes(buf, (size_t)n);
 }
 
+JnString *jn_string_from_i32(int32_t value) {
+    char buf[16];
+    int n = snprintf(buf, sizeof(buf), "%" PRId32, value);
+    if (n < 0) {
+        jn_runtime_trap("failed to format i32 as String");
+    }
+    return jn_string_from_bytes(buf, (size_t)n);
+}
+
+JnString *jn_string_from_u8(uint8_t value) {
+    char buf[8];
+    int n = snprintf(buf, sizeof(buf), "%" PRIu8, value);
+    if (n < 0) {
+        jn_runtime_trap("failed to format u8 as String");
+    }
+    return jn_string_from_bytes(buf, (size_t)n);
+}
+
 JnString *jn_string_from_f64(double value) {
     char buf[64];
     int n = snprintf(buf, sizeof(buf), "%.15g", value);
     if (n < 0) {
         jn_runtime_trap("failed to format f64 as String");
+    }
+    return jn_string_from_bytes(buf, (size_t)n);
+}
+
+JnString *jn_string_from_f32(float value) {
+    char buf[32];
+    int n = snprintf(buf, sizeof(buf), "%.7g", (double)value);
+    if (n < 0) {
+        jn_runtime_trap("failed to format f32 as String");
     }
     return jn_string_from_bytes(buf, (size_t)n);
 }

@@ -120,8 +120,23 @@ void jn_print_i64(int64_t value) {
     fflush(stdout);
 }
 
+void jn_print_i32(int32_t value) {
+    printf("%" PRId32 "\n", value);
+    fflush(stdout);
+}
+
+void jn_print_u8(uint8_t value) {
+    printf("%" PRIu8 "\n", value);
+    fflush(stdout);
+}
+
 void jn_print_f64(double value) {
     printf("%.15g\n", value);
+    fflush(stdout);
+}
+
+void jn_print_f32(float value) {
+    printf("%.7g\n", (double)value);
     fflush(stdout);
 }
 
@@ -160,6 +175,86 @@ int64_t jn_to_i64(double value) {
         jn_runtime_trap("to_i64 failed: value out of i64 range");
     }
     return (int64_t)value;
+}
+
+int32_t jn_i64_to_i32(int64_t value) {
+    if (value < INT32_MIN || value > INT32_MAX) {
+        jn_runtime_trap("to_i32 failed: value out of i32 range");
+    }
+    return (int32_t)value;
+}
+
+uint8_t jn_i64_to_u8(int64_t value) {
+    if (value < 0 || value > 255) {
+        jn_runtime_trap("to_u8 failed: value out of u8 range (0..255)");
+    }
+    return (uint8_t)value;
+}
+
+float jn_f64_to_f32(double value) {
+    return (float)value;
+}
+
+int32_t jn_i32_add(int32_t a, int32_t b) {
+    return jn_i64_to_i32((int64_t)a + (int64_t)b);
+}
+
+int32_t jn_i32_sub(int32_t a, int32_t b) {
+    return jn_i64_to_i32((int64_t)a - (int64_t)b);
+}
+
+int32_t jn_i32_mul(int32_t a, int32_t b) {
+    return jn_i64_to_i32((int64_t)a * (int64_t)b);
+}
+
+int32_t jn_i32_neg(int32_t a) {
+    return jn_i64_to_i32(-(int64_t)a);
+}
+
+int32_t jn_i32_div(int32_t a, int32_t b) {
+    if (b == 0) {
+        jn_runtime_trap("division by zero");
+    }
+    if (a == INT32_MIN && b == -1) {
+        jn_runtime_trap("integer overflow in '/'");
+    }
+    return a / b;
+}
+
+int32_t jn_i32_mod(int32_t a, int32_t b) {
+    if (b == 0) {
+        jn_runtime_trap("modulo by zero");
+    }
+    if (a == INT32_MIN && b == -1) {
+        jn_runtime_trap("integer overflow in '%'");
+    }
+    return a % b;
+}
+
+uint8_t jn_u8_add(uint8_t a, uint8_t b) {
+    return jn_i64_to_u8((int64_t)a + (int64_t)b);
+}
+
+uint8_t jn_u8_sub(uint8_t a, uint8_t b) {
+    return jn_i64_to_u8((int64_t)a - (int64_t)b);
+}
+
+uint8_t jn_u8_mul(uint8_t a, uint8_t b) {
+    return jn_i64_to_u8((int64_t)a * (int64_t)b);
+}
+
+uint8_t jn_u8_div(uint8_t a, uint8_t b) {
+    if (b == 0) {
+        jn_runtime_trap("division by zero");
+    }
+    return (uint8_t)(a / b);
+}
+
+uint8_t jn_u8_mod(uint8_t a, uint8_t b) {
+    if (b == 0) {
+        jn_runtime_trap("modulo by zero");
+    }
+    return (uint8_t)(a % b);
 }
 
 bool jn_is_digit(uint32_t value) {

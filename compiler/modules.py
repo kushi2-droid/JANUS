@@ -65,7 +65,7 @@ from compiler.parser import Parser
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_STDLIB_DIR = REPO_ROOT / "stdlib"
-BUILTIN_TYPES = {"i64", "f64", "char", "bool", "String", "Result", "Map", "Set"}
+BUILTIN_TYPES = {"i64", "i32", "u8", "f64", "f32", "char", "bool", "String", "Result", "Map", "Set"}
 
 
 @dataclass

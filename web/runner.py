@@ -52,9 +52,12 @@ from compiler.ast_nodes import (
 from compiler.checker import (
     BOOL,
     CHAR,
+    F32,
     F64,
+    I32,
     I64,
     STRING,
+    U8,
     UNIT,
     CheckResult,
     OptionalTypeVal,
@@ -446,8 +449,13 @@ class _Runner:
         if isinstance(expr, UnaryOp):
             v = self._eval_expr(expr.operand)
             if expr.op == "-":
-                if et == F64:
+                if et in (F64, F32):
                     return -v
+                if et == I32:
+                    r = -v
+                    if r < -(1 << 31) or r > (1 << 31) - 1:
+                        raise _RuntimeTrap("to_i32 failed: value out of i32 range")
+                    return r
                 return _check_i64(-v, "unary '-'")
             return not v
         if isinstance(expr, BinaryOp):
@@ -462,7 +470,7 @@ class _Runner:
                 if expr.op == "+":
                     return l + r
                 return l == r if expr.op == "==" else l != r
-            if lt == F64:
+            if lt in (F64, F32):
                 if expr.op == "+":
                     return l + r
                 if expr.op == "-":
@@ -479,6 +487,35 @@ class _Runner:
                 return {"<": li < ri, "<=": li <= ri, ">": li > ri, ">=": li >= ri, "==": li == ri, "!=": li != ri}[expr.op]
             if lt == BOOL:
                 return l == r if expr.op == "==" else l != r
+            if expr.op in ("+", "-", "*", "/", "%"):
+                if lt == I32:
+                    if expr.op == "+":
+                        res_v = l + r
+                    elif expr.op == "-":
+                        res_v = l - r
+                    elif expr.op == "*":
+                        res_v = l * r
+                    elif expr.op == "/":
+                        res_v = _c_trunc_div(l, r)
+                    else:
+                        res_v = _c_trunc_mod(l, r)
+                    if res_v < -(1 << 31) or res_v > (1 << 31) - 1:
+                        raise _RuntimeTrap("to_i32 failed: value out of i32 range")
+                    return res_v
+                if lt == U8:
+                    if expr.op == "+":
+                        res_v = l + r
+                    elif expr.op == "-":
+                        res_v = l - r
+                    elif expr.op == "*":
+                        res_v = l * r
+                    elif expr.op == "/":
+                        res_v = _c_trunc_div(l, r)
+                    else:
+                        res_v = _c_trunc_mod(l, r)
+                    if res_v < 0 or res_v > 255:
+                        raise _RuntimeTrap("to_u8 failed: value out of u8 range (0..255)")
+                    return res_v
             if expr.op == "+":
                 return _check_i64(l + r, "+")
             if expr.op == "-":
@@ -614,15 +651,32 @@ class _Runner:
             if lo > hi:
                 raise _RuntimeTrap("random failed: min is greater than max")
             return _py_random.randint(lo, hi)
-        if name == "to_f64":
+        if name in ("to_f64", "to_f32"):
             return float(args[0])
         if name == "to_i64":
             v = args[0]
-            if not math.isfinite(v):
-                raise _RuntimeTrap("to_i64 failed: value is NaN or infinite")
-            if v < -9223372036854775808.0 or v >= 9223372036854775808.0:
-                raise _RuntimeTrap("to_i64 failed: value out of i64 range")
+            if isinstance(v, float):
+                if not math.isfinite(v):
+                    raise _RuntimeTrap("to_i64 failed: value is NaN or infinite")
+                if v < -9223372036854775808.0 or v >= 9223372036854775808.0:
+                    raise _RuntimeTrap("to_i64 failed: value out of i64 range")
             return int(v)
+        if name == "to_i32":
+            v = args[0]
+            if isinstance(v, float) and not math.isfinite(v):
+                raise _RuntimeTrap("to_i64 failed: value is NaN or infinite")
+            iv = int(v)
+            if iv < -(1 << 31) or iv > (1 << 31) - 1:
+                raise _RuntimeTrap("to_i32 failed: value out of i32 range")
+            return iv
+        if name == "to_u8":
+            v = args[0]
+            if isinstance(v, float) and not math.isfinite(v):
+                raise _RuntimeTrap("to_i64 failed: value is NaN or infinite")
+            iv = int(v)
+            if iv < 0 or iv > 255:
+                raise _RuntimeTrap("to_u8 failed: value out of u8 range (0..255)")
+            return iv
         if name == "char_at":
             s, idx = args[0], args[1]
             data = s.encode("utf-8")

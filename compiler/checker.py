@@ -161,11 +161,15 @@ TypeVal = Union[
 ]
 
 I64 = PrimitiveType("i64")
+I32 = PrimitiveType("i32")
+U8 = PrimitiveType("u8")
 F64 = PrimitiveType("f64")
+F32 = PrimitiveType("f32")
 CHAR = PrimitiveType("char")
 BOOL = PrimitiveType("bool")
 STRING = PrimitiveType("String")
 UNIT = PrimitiveType("unit")
+NUMERIC_TYPES = (I64, I32, U8, F64, F32)
 
 
 def is_arc_strong(typ: TypeVal) -> bool:
@@ -393,8 +397,14 @@ class TypeChecker:
         if isinstance(node, SimpleType):
             if node.name == "i64":
                 return I64
+            if node.name == "i32":
+                return I32
+            if node.name == "u8":
+                return U8
             if node.name == "f64":
                 return F64
+            if node.name == "f32":
+                return F32
             if node.name == "char":
                 return CHAR
             if node.name == "bool":
@@ -816,7 +826,7 @@ class TypeChecker:
             for part in expr.parts:
                 if not isinstance(part, str):
                     pt = self._check_expr(part)
-                    if pt not in (I64, F64, CHAR, BOOL, STRING):
+                    if pt not in (I64, I32, U8, F64, F32, CHAR, BOOL, STRING):
                         raise JanusError(part.file, part.line, part.column, f"cannot interpolate type '{pt}' in string")
             return STRING
         if isinstance(expr, VarRef):
@@ -833,8 +843,8 @@ class TypeChecker:
         if isinstance(expr, UnaryOp):
             op_t = self._check_expr(expr.operand)
             if expr.op == "-":
-                if op_t not in (I64, F64):
-                    raise JanusError(expr.file, expr.line, expr.column, f"unary '-' requires 'i64' or 'f64', found '{op_t}'")
+                if op_t not in (I64, I32, F64, F32):
+                    raise JanusError(expr.file, expr.line, expr.column, f"unary '-' requires 'i64', 'i32', 'f64', or 'f32', found '{op_t}'")
                 return op_t
             if expr.op == "not":
                 if op_t != BOOL:
@@ -1097,19 +1107,19 @@ class TypeChecker:
             return BOOL
         if expr.op == "+" and left_t == STRING and right_t == STRING:
             return STRING
-        if expr.op in ("+", "-", "*", "/") and left_t == F64 and right_t == F64:
-            return F64
+        if expr.op in ("+", "-", "*", "/") and left_t == right_t and left_t in (F64, F32):
+            return left_t
         if expr.op in ("+", "-", "*", "/", "%"):
-            if left_t != I64 or right_t != I64:
-                raise JanusError(expr.file, expr.line, expr.column, f"operator '{expr.op}' requires matching 'i64' operands (or 'f64' for +-*/, 'String' for '+'), found '{left_t}' and '{right_t}'")
-            return I64
+            if left_t != right_t or left_t not in (I64, I32, U8):
+                raise JanusError(expr.file, expr.line, expr.column, f"operator '{expr.op}' requires matching integer operands (or 'f64'/'f32' for +-*/, 'String' for '+'), found '{left_t}' and '{right_t}'")
+            return left_t
         if expr.op in ("<", "<=", ">", ">="):
-            if left_t != right_t or left_t not in (I64, F64, CHAR):
-                raise JanusError(expr.file, expr.line, expr.column, f"operator '{expr.op}' requires matching 'i64', 'f64', or 'char' operands, found '{left_t}' and '{right_t}'")
+            if left_t != right_t or left_t not in (I64, I32, U8, F64, F32, CHAR):
+                raise JanusError(expr.file, expr.line, expr.column, f"operator '{expr.op}' requires matching numeric or 'char' operands, found '{left_t}' and '{right_t}'")
             return BOOL
         if expr.op in ("==", "!="):
-            if left_t != right_t or left_t not in (I64, F64, CHAR, BOOL, STRING):
-                raise JanusError(expr.file, expr.line, expr.column, f"operator '{expr.op}' requires matching 'i64', 'f64', 'char', 'bool', or 'String' operands, found '{left_t}' and '{right_t}'")
+            if left_t != right_t or left_t not in (I64, I32, U8, F64, F32, CHAR, BOOL, STRING):
+                raise JanusError(expr.file, expr.line, expr.column, f"operator '{expr.op}' requires matching primitive or 'String' operands, found '{left_t}' and '{right_t}'")
             return BOOL
         raise JanusError(expr.file, expr.line, expr.column, f"unsupported binary operator '{expr.op}'")
 
@@ -1181,7 +1191,7 @@ class TypeChecker:
             if len(args) != 1:
                 raise JanusError(call.file, call.line, call.column, f"print expects 1 argument, found {len(args)}")
             arg_t = self._check_expr(args[0])
-            if arg_t not in (STRING, I64, F64, CHAR, BOOL):
+            if arg_t not in (STRING, I64, I32, U8, F64, F32, CHAR, BOOL):
                 raise JanusError(args[0].file, args[0].line, args[0].column, f"print cannot accept type '{arg_t}'")
             return UNIT
         if name == "read_int":
@@ -1196,13 +1206,25 @@ class TypeChecker:
                 raise JanusError(call.file, call.line, call.column, "random expects two 'i64' arguments")
             return I64
         if name == "to_f64":
-            if len(args) != 1 or self._check_expr(args[0]) != I64:
-                raise JanusError(call.file, call.line, call.column, "to_f64 expects 1 'i64' argument")
+            if len(args) != 1 or self._check_expr(args[0]) not in NUMERIC_TYPES:
+                raise JanusError(call.file, call.line, call.column, "to_f64 expects 1 numeric argument")
             return F64
+        if name == "to_f32":
+            if len(args) != 1 or self._check_expr(args[0]) not in NUMERIC_TYPES:
+                raise JanusError(call.file, call.line, call.column, "to_f32 expects 1 numeric argument")
+            return F32
         if name == "to_i64":
-            if len(args) != 1 or self._check_expr(args[0]) != F64:
-                raise JanusError(call.file, call.line, call.column, "to_i64 expects 1 'f64' argument")
+            if len(args) != 1 or self._check_expr(args[0]) not in NUMERIC_TYPES:
+                raise JanusError(call.file, call.line, call.column, "to_i64 expects 1 numeric argument")
             return I64
+        if name == "to_i32":
+            if len(args) != 1 or self._check_expr(args[0]) not in NUMERIC_TYPES:
+                raise JanusError(call.file, call.line, call.column, "to_i32 expects 1 numeric argument")
+            return I32
+        if name == "to_u8":
+            if len(args) != 1 or self._check_expr(args[0]) not in NUMERIC_TYPES:
+                raise JanusError(call.file, call.line, call.column, "to_u8 expects 1 numeric argument")
+            return U8
         if name == "char_at":
             if len(args) != 2:
                 raise JanusError(call.file, call.line, call.column, "char_at expects 2 arguments (s, index)")

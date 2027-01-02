@@ -50,9 +50,12 @@ from compiler.ast_nodes import (
 from compiler.checker import (
     BOOL,
     CHAR,
+    F32,
     F64,
+    I32,
     I64,
     STRING,
+    U8,
     UNIT,
     CheckResult,
     ClosureInfo,
@@ -160,8 +163,14 @@ class CEmitter:
     def _c_type(self, typ: TypeVal) -> str:
         if typ == I64:
             return "int64_t"
+        if typ == I32:
+            return "int32_t"
+        if typ == U8:
+            return "uint8_t"
         if typ == F64:
             return "double"
+        if typ == F32:
+            return "float"
         if typ == CHAR:
             return "uint32_t"
         if typ == BOOL:
@@ -793,8 +802,17 @@ class CEmitter:
         if typ == I64:
             self._emit_line(indent, f"JnString *{tmp} = jn_string_from_i64({code});")
             return tmp
+        if typ == I32:
+            self._emit_line(indent, f"JnString *{tmp} = jn_string_from_i32({code});")
+            return tmp
+        if typ == U8:
+            self._emit_line(indent, f"JnString *{tmp} = jn_string_from_u8({code});")
+            return tmp
         if typ == F64:
             self._emit_line(indent, f"JnString *{tmp} = jn_string_from_f64({code});")
+            return tmp
+        if typ == F32:
+            self._emit_line(indent, f"JnString *{tmp} = jn_string_from_f32({code});")
             return tmp
         if typ == CHAR:
             self._emit_line(indent, f"JnString *{tmp} = jn_string_from_char({code});")
@@ -859,6 +877,10 @@ class CEmitter:
             if expr.op == "-":
                 if expr_t == F64:
                     self._emit_line(indent, f"double {tmp} = -({operand_code});")
+                elif expr_t == F32:
+                    self._emit_line(indent, f"float {tmp} = -({operand_code});")
+                elif expr_t == I32:
+                    self._emit_line(indent, f"int32_t {tmp} = jn_i32_neg({operand_code});")
                 else:
                     self._emit_line(indent, f"int64_t {tmp} = jn_i64_neg({operand_code});")
             else:
@@ -1222,6 +1244,17 @@ class CEmitter:
         if left_t == F64 and right_t == F64 and expr.op in ("+", "-", "*", "/"):
             self._emit_line(indent, f"double {res_tmp} = ({left_tmp} {expr.op} {right_tmp});")
             return res_tmp
+        if left_t == F32 and right_t == F32 and expr.op in ("+", "-", "*", "/"):
+            self._emit_line(indent, f"float {res_tmp} = ({left_tmp} {expr.op} {right_tmp});")
+            return res_tmp
+        if left_t == I32 and right_t == I32 and expr.op in BINOP_HELPERS:
+            helper = BINOP_HELPERS[expr.op].replace("jn_i64_", "jn_i32_")
+            self._emit_line(indent, f"int32_t {res_tmp} = {helper}({left_tmp}, {right_tmp});")
+            return res_tmp
+        if left_t == U8 and right_t == U8 and expr.op in BINOP_HELPERS:
+            helper = BINOP_HELPERS[expr.op].replace("jn_i64_", "jn_u8_")
+            self._emit_line(indent, f"uint8_t {res_tmp} = {helper}({left_tmp}, {right_tmp});")
+            return res_tmp
 
         if expr.op in BINOP_HELPERS:
             self._emit_line(indent, f"int64_t {res_tmp} = {BINOP_HELPERS[expr.op]}({left_tmp}, {right_tmp});")
@@ -1316,8 +1349,14 @@ class CEmitter:
                 self._emit_line(indent, f"jn_arc_release((JnHeader *){tmp});")
             elif arg_t == I64:
                 self._emit_line(indent, f"jn_print_i64({arg_code});")
+            elif arg_t == I32:
+                self._emit_line(indent, f"jn_print_i32({arg_code});")
+            elif arg_t == U8:
+                self._emit_line(indent, f"jn_print_u8({arg_code});")
             elif arg_t == F64:
                 self._emit_line(indent, f"jn_print_f64({arg_code});")
+            elif arg_t == F32:
+                self._emit_line(indent, f"jn_print_f32({arg_code});")
             elif arg_t == CHAR:
                 self._emit_line(indent, f"jn_print_char({arg_code});")
             elif arg_t == BOOL:
@@ -1339,11 +1378,35 @@ class CEmitter:
             return res
         if name == "to_f64":
             res = self._fresh_tmp()
-            self._emit_line(indent, f"double {res} = jn_to_f64({self._emit_expr(args[0], indent)});")
+            self._emit_line(indent, f"double {res} = (double)({self._emit_expr(args[0], indent)});")
+            return res
+        if name == "to_f32":
+            res = self._fresh_tmp()
+            self._emit_line(indent, f"float {res} = jn_f64_to_f32((double)({self._emit_expr(args[0], indent)}));")
             return res
         if name == "to_i64":
+            a_t = self.check.expr_types[id(args[0])]
             res = self._fresh_tmp()
-            self._emit_line(indent, f"int64_t {res} = jn_to_i64({self._emit_expr(args[0], indent)});")
+            if a_t in (F64, F32):
+                self._emit_line(indent, f"int64_t {res} = jn_to_i64((double)({self._emit_expr(args[0], indent)}));")
+            else:
+                self._emit_line(indent, f"int64_t {res} = (int64_t)({self._emit_expr(args[0], indent)});")
+            return res
+        if name == "to_i32":
+            a_t = self.check.expr_types[id(args[0])]
+            res = self._fresh_tmp()
+            if a_t in (F64, F32):
+                self._emit_line(indent, f"int32_t {res} = jn_i64_to_i32(jn_to_i64((double)({self._emit_expr(args[0], indent)})));")
+            else:
+                self._emit_line(indent, f"int32_t {res} = jn_i64_to_i32((int64_t)({self._emit_expr(args[0], indent)}));")
+            return res
+        if name == "to_u8":
+            a_t = self.check.expr_types[id(args[0])]
+            res = self._fresh_tmp()
+            if a_t in (F64, F32):
+                self._emit_line(indent, f"uint8_t {res} = jn_i64_to_u8(jn_to_i64((double)({self._emit_expr(args[0], indent)})));")
+            else:
+                self._emit_line(indent, f"uint8_t {res} = jn_i64_to_u8((int64_t)({self._emit_expr(args[0], indent)}));")
             return res
         if name == "char_at":
             t0 = self._fresh_tmp()

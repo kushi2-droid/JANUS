@@ -17,7 +17,10 @@ JnString *jn_string_from_bytes(const char *bytes, size_t len);
 JnString *jn_string_from_cstr(const char *cstr);
 JnString *jn_string_concat(const JnString *a, const JnString *b);
 JnString *jn_string_from_i64(int64_t value);
+JnString *jn_string_from_i32(int32_t value);
+JnString *jn_string_from_u8(uint8_t value);
 JnString *jn_string_from_f64(double value);
+JnString *jn_string_from_f32(float value);
 JnString *jn_string_from_char(uint32_t value);
 JnString *jn_string_from_bool(bool value);
 
