@@ -35,6 +35,8 @@ KEYWORDS = {
     "self",
     "import",
     "as",
+    "extern",
+    "unsafe",
 }
 
 STRING_ESCAPES = {

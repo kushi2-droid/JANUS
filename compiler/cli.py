@@ -76,7 +76,13 @@ def _default_output_path(source_path: Path) -> Path:
     return source_path.with_suffix(suffix)
 
 
-def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) -> None:
+def _compile_c_to_exe(
+    c_code: str,
+    output_exe: Path,
+    check_leaks: bool = False,
+    include_dirs: Optional[List[str]] = None,
+    link_libs: Optional[List[str]] = None,
+) -> None:
     cc = find_c_compiler()
     if check_leaks:
         c_code = c_code.replace(
@@ -98,11 +104,12 @@ def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) 
             "-Wextra",
             "-Werror",
             f"-I{RUNTIME_DIR}",
-            str(c_file),
-            *[str(s) for s in RUNTIME_SOURCES],
-            "-o",
-            str(output_exe),
         ]
+        for inc in include_dirs or []:
+            cmd.append(f"-I{inc}")
+        cmd.extend([str(c_file), *[str(s) for s in RUNTIME_SOURCES], "-o", str(output_exe)])
+        for lib in link_libs or []:
+            cmd.append(f"-l{lib}")
         if os.name != "nt":
             cmd.append("-lm")
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -117,10 +124,10 @@ def _compile_c_to_exe(c_code: str, output_exe: Path, check_leaks: bool = False) 
 
 def _print_usage(stream) -> None:
     stream.write(
-        "usage: python -m compiler.cli <command> <file.jn> [-o <output>] [-- <args...>]\n"
+        "usage: python -m compiler.cli <command> <file.jn> [options] [-- <args...>]\n"
         "commands:\n"
-        "  build <file.jn> [-o <output>]   compile to a native executable\n"
-        "  run   <file.jn> [-- <args...>]  compile and run immediately\n"
+        "  build <file.jn> [-o <output>] [--include <dir>] [--link <lib>]\n"
+        "  run   <file.jn> [--include <dir>] [--link <lib>] [-- <args...>]\n"
         "  coverage                        run frozen coverage tasks and print score\n"
     )
 
@@ -158,31 +165,53 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     output_override: Optional[Path] = None
+    include_dirs: List[str] = []
+    link_libs: List[str] = []
     extra_args: List[str] = []
-    if command == "build" and len(args) > 2:
-        if len(args) == 4 and args[2] == "-o":
-            output_override = Path(args[3])
-        else:
+    i = 2
+    while i < len(args):
+        flag = args[i]
+        if flag == "--" and command == "run":
+            extra_args = args[i + 1 :]
+            break
+        if flag == "-o" and command == "build":
+            if i + 1 >= len(args):
+                sys.stderr.write(format_cli_error("missing output path after '-o'", "use: build <file.jn> -o <output>") + "\n")
+                return 1
+            output_override = Path(args[i + 1])
+            i += 2
+            continue
+        if flag == "--include":
+            if i + 1 >= len(args):
+                sys.stderr.write(format_cli_error("missing directory path after '--include'", "use: --include <dir>") + "\n")
+                return 1
+            include_dirs.append(args[i + 1])
+            i += 2
+            continue
+        if flag == "--link":
+            if i + 1 >= len(args):
+                sys.stderr.write(format_cli_error("missing library name after '--link'", "use: --link <lib>") + "\n")
+                return 1
+            link_libs.append(args[i + 1])
+            i += 2
+            continue
+        if command == "build":
             sys.stderr.write(
                 format_cli_error(
-                    "invalid arguments for 'build'",
-                    "use: build <file.jn> [-o <output>]",
+                    f"invalid argument '{flag}' for 'build'",
+                    "use: build <file.jn> [-o <output>] [--include <dir>] [--link <lib>]",
                 )
                 + "\n"
             )
             return 1
-    elif command == "run" and len(args) > 2:
-        if args[2] == "--":
-            extra_args = args[3:]
-        else:
-            sys.stderr.write(
-                format_cli_error(
-                    "unexpected extra arguments for 'run'",
-                    "use: run <file.jn> [-- <args...>]",
-                )
-                + "\n"
+        sys.stderr.write(
+            format_cli_error(
+                f"unexpected argument '{flag}' for 'run'",
+                "use: run <file.jn> [--include <dir>] [--link <lib>] [-- <args...>]",
             )
-            return 1
+            + "\n"
+        )
+        return 1
 
     try:
         source_path = _validate_source_path(args[1])
@@ -219,13 +248,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if command == "build":
             output_exe = output_override or _default_output_path(source_path)
-            _compile_c_to_exe(c_code, output_exe)
+            _compile_c_to_exe(c_code, output_exe, include_dirs=include_dirs, link_libs=link_libs)
             return 0
 
         with tempfile.TemporaryDirectory() as tmp:
             exe_name = "janus_run.exe" if os.name == "nt" else "janus_run"
             exe_path = Path(tmp) / exe_name
-            _compile_c_to_exe(c_code, exe_path)
+            _compile_c_to_exe(c_code, exe_path, include_dirs=include_dirs, link_libs=link_libs)
             proc = subprocess.run([str(exe_path), *extra_args])
             return proc.returncode
     except RuntimeError as exc:

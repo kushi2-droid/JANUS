@@ -15,6 +15,7 @@ from compiler.ast_nodes import (
     EnumDecl,
     Expr,
     ExprStmt,
+    ExternFnDecl,
     FieldAccess,
     FieldDecl,
     FloatLit,
@@ -50,6 +51,7 @@ from compiler.ast_nodes import (
     TryOp,
     TypeNode,
     UnaryOp,
+    UnsafeBlock,
     VarRef,
     VariantDecl,
     WeakType,
@@ -129,6 +131,7 @@ class Parser:
         impls: List[ImplBlock] = []
         functions: List[FnDecl] = []
         imports: List[ImportDecl] = []
+        extern_fns: List[ExternFnDecl] = []
 
         if self._current().kind == "EOF":
             raise JanusError(
@@ -143,6 +146,8 @@ class Parser:
             tok = self._current()
             if tok.kind == "IMPORT":
                 imports.append(self._parse_import_decl())
+            elif tok.kind == "EXTERN":
+                extern_fns.append(self._parse_extern_fn_decl())
             elif tok.kind == "FN":
                 functions.append(self._parse_fn_decl())
             elif tok.kind == "STRUCT":
@@ -170,9 +175,29 @@ class Parser:
             interfaces=interfaces,
             impls=impls,
             imports=imports,
+            extern_fns=extern_fns,
             file=start_tok.file,
             line=start_tok.line,
             column=start_tok.column,
+        )
+
+    def _parse_extern_fn_decl(self) -> ExternFnDecl:
+        kw = self._expect("EXTERN", "expected 'extern'")
+        self._expect("FN", "expected 'fn' after 'extern'", "write 'extern fn name(...) -> Ret'")
+        name_tok = self._expect("IDENT", "expected function name after 'extern fn'")
+        params, _, _ = self._parse_param_list(allow_self=False)
+        ret_type: Optional[TypeNode] = None
+        if self._current().kind == "ARROW":
+            self._advance()
+            ret_type = self._parse_type()
+        self._expect_stmt_end()
+        return ExternFnDecl(
+            name=name_tok.value,
+            params=params,
+            return_type=ret_type,
+            file=kw.file,
+            line=kw.line,
+            column=kw.column,
         )
 
     def _parse_import_decl(self) -> ImportDecl:
@@ -543,6 +568,9 @@ class Parser:
             return ContinueStmt(tok.file, tok.line, tok.column)
         if tok.kind == "RETURN":
             return self._parse_return()
+        if tok.kind == "UNSAFE":
+            utok = self._advance()
+            return UnsafeBlock(body=self._parse_block(), file=utok.file, line=utok.line, column=utok.column)
         if tok.kind == "ELSE":
             raise JanusError(
                 tok.file,

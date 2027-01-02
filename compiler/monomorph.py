@@ -48,6 +48,7 @@ from compiler.ast_nodes import (
     TryOp,
     TypeNode,
     UnaryOp,
+    UnsafeBlock,
     VariantDecl,
     WeakType,
     WhileStmt,
@@ -248,6 +249,8 @@ def monomorphize(program: Program) -> Program:
             return replace(s, value=rewrite_expr(s.value, env) if s.value is not None else None)
         if isinstance(s, ExprStmt):
             return replace(s, expr=rewrite_expr(s.expr, env))
+        if isinstance(s, UnsafeBlock):
+            return replace(s, body=rewrite_block(s.body, env))
         return s
 
     def rewrite_block(b: Block, env: Dict[str, TypeNode]) -> Block:

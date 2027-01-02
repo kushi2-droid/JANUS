@@ -44,6 +44,7 @@ from compiler.ast_nodes import (
     StructLit,
     TryOp,
     UnaryOp,
+    UnsafeBlock,
     VarRef,
     WhileStmt,
 )
@@ -511,8 +512,19 @@ class CEmitter:
         for iface in self.check.interfaces.values():
             self._ensure_iface(InterfaceTypeVal(iface.name))
 
-        # Forward declarations for all functions and methods.
+        # Forward declarations for all extern functions, user functions, and methods.
         fn_decls_c: List[str] = []
+        for ext in program.extern_fns:
+            sig = self.check.extern_fns[ext.name]
+            ret_c = "const char *" if sig.return_type == STRING else self._c_type(sig.return_type)
+            if not sig.params:
+                fn_decls_c.append(f"extern {ret_c} {sig.name}(void);")
+            else:
+                params_c = ", ".join(
+                    f"{'const char *' if pt == STRING else self._c_type(pt)} {self._user_name(pn)}"
+                    for pn, pt in sig.params
+                )
+                fn_decls_c.append(f"extern {ret_c} {sig.name}({params_c});")
         for fn in program.functions:
             fn_decls_c.append(f"{self._fn_signature_c(self.check.functions[fn.name])};")
         for _, sig in self.check.program_methods:
@@ -654,6 +666,8 @@ class CEmitter:
                 self._emit_line(indent, f"{self._c_type(self.current_fn_return)} {ret_tmp} = {ret_code};")
                 self._emit_scope_cleanup(0, indent)
                 self._emit_line(indent, f"return {ret_tmp};")
+        elif isinstance(stmt, UnsafeBlock):
+            self._emit_block(stmt.body, indent)
         elif isinstance(stmt, ExprStmt):
             self._emit_expr_stmt(stmt.expr, indent)
 
@@ -1767,8 +1781,35 @@ class CEmitter:
             self._pop_temp_scope(indent, release=True)
             return res_tmp
 
-        # Regular free function call.
+        # Extern C function call (un-prefixed, wrapped inside unsafe { ... }).
         sig = self.check.functions[name]
+        if sig.is_extern:
+            self._push_temp_scope()
+            ext_args: List[str] = []
+            for (_, expected_t), arg in zip(sig.params, args):
+                got_t = self.check.expr_types[id(arg)]
+                code = self._emit_expr(arg, indent)
+                code = self._coerce_value(code, got_t, expected_t, indent)
+                tmp = self._fresh_tmp()
+                self._emit_line(indent, f"{self._c_type(expected_t)} {tmp} = {code};")
+                self._track_temp(tmp, expected_t)
+                ext_args.append(f"jn_string_cstr({tmp})" if expected_t == STRING else tmp)
+            arg_list_c = ", ".join(ext_args)
+            res_tmp = ""
+            if sig.return_type == UNIT:
+                self._emit_line(indent, f"{sig.name}({arg_list_c});")
+            elif sig.return_type == STRING:
+                raw_tmp = self._fresh_tmp()
+                res_tmp = self._fresh_tmp()
+                self._emit_line(indent, f"const char *{raw_tmp} = {sig.name}({arg_list_c});")
+                self._emit_line(indent, f"JnString *{res_tmp} = jn_string_from_cstr({raw_tmp} != NULL ? {raw_tmp} : \"\");")
+            else:
+                res_tmp = self._fresh_tmp()
+                self._emit_line(indent, f"{self._c_type(sig.return_type)} {res_tmp} = {sig.name}({arg_list_c});")
+            self._pop_temp_scope(indent, release=True)
+            return res_tmp
+
+        # Regular free function call.
         self._push_temp_scope()
         arg_tmps = []
         for (_, expected_t), arg in zip(sig.params, args):

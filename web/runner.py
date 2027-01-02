@@ -46,6 +46,7 @@ from compiler.ast_nodes import (
     StructLit,
     TryOp,
     UnaryOp,
+    UnsafeBlock,
     VarRef,
     WhileStmt,
 )
@@ -412,6 +413,8 @@ class _Runner:
             if stmt.value is None:
                 raise _ReturnSignal(None)
             raise _ReturnSignal(self._eval_expr(stmt.value))
+        elif isinstance(stmt, UnsafeBlock):
+            self._exec_block(stmt.body)
         elif isinstance(stmt, ExprStmt):
             self._eval_expr(stmt.expr)
 
@@ -809,6 +812,10 @@ class _Runner:
             return float(math.floor(args[0])) if math.isfinite(args[0]) else args[0]
         if name == "ceil":
             return float(math.ceil(args[0])) if math.isfinite(args[0]) else args[0]
+
+        # Extern C functions cannot run inside the browser interpreter.
+        if name in self.check.extern_fns:
+            raise _RuntimeTrap(f"extern C function '{name}' is not available in the browser")
 
         # Closure variable call.
         if name not in self.fn_map:

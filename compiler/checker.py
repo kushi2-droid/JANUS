@@ -16,6 +16,7 @@ from compiler.ast_nodes import (
     EnumDecl,
     Expr,
     ExprStmt,
+    ExternFnDecl,
     FieldAccess,
     FloatLit,
     FnDecl,
@@ -45,6 +46,7 @@ from compiler.ast_nodes import (
     TryOp,
     TypeNode,
     UnaryOp,
+    UnsafeBlock,
     VarRef,
     WeakType,
     WhileStmt,
@@ -224,6 +226,7 @@ class FnSig:
     has_self: bool = False
     self_mutable: bool = False
     c_name: str = ""
+    is_extern: bool = False
 
 
 @dataclass(frozen=True)
@@ -269,6 +272,7 @@ class CheckResult:
     # kind: "enum", "method", "interface", "builtin"
     enum_ctors: Dict[int, Tuple[str, str]] = field(default_factory=dict)  # id(MethodCall/FieldAccess) -> (enum, variant)
     program_methods: List[Tuple[FnDecl, FnSig]] = field(default_factory=list)
+    extern_fns: Dict[str, FnSig] = field(default_factory=dict)
 
 
 def _root_var(expr: Expr) -> Optional[VarRef]:
@@ -311,12 +315,14 @@ class TypeChecker:
         self.impl_methods: Dict[Tuple[str, str], FnSig] = {}
         self.iface_impls: Dict[Tuple[str, str], Dict[str, FnSig]] = {}
         self.functions: Dict[str, FnSig] = {}
+        self.extern_fns: Dict[str, FnSig] = {}
         self.program_methods: List[Tuple[FnDecl, FnSig]] = []
 
         self.scopes: List[Dict[str, Symbol]] = []
         self.all_declared: Set[str] = set()
         self.current_return_type: TypeVal = UNIT
         self.loop_depth = 0
+        self.unsafe_depth = 0
         self.closure_counter = 0
 
         self.expr_types: Dict[int, TypeVal] = {}
@@ -357,13 +363,15 @@ class TypeChecker:
         for iface in program.interfaces:
             self._register_interface(iface)
 
-        # Pass 1c: Register free functions and impl methods.
+        # Pass 1c: Register extern functions, free functions, and impl methods.
+        for ext in program.extern_fns:
+            self._register_extern_fn_sig(ext)
         for fn in program.functions:
             self._register_fn_sig(fn)
         for imp in program.impls:
             self._register_impl_sigs(imp)
 
-        if "main" not in self.functions:
+        if "main" not in self.functions or self.functions["main"].is_extern:
             raise JanusError(program.file, program.line, program.column, "program is missing entry point 'fn main()'", "define 'fn main() { ... }'")
         main_sig = self.functions["main"]
         if main_sig.params or main_sig.return_type != UNIT:
@@ -391,6 +399,7 @@ class TypeChecker:
             method_targets=self.method_targets,
             enum_ctors=self.enum_ctors,
             program_methods=self.program_methods,
+            extern_fns=self.extern_fns,
         )
 
     def _resolve_type(self, node: TypeNode) -> TypeVal:
@@ -503,6 +512,40 @@ class TypeChecker:
             mmap[m.name] = sig
         self.interfaces[iface.name] = InterfaceInfo(iface.name, methods, mmap)
 
+    def _register_extern_fn_sig(self, ext: ExternFnDecl) -> None:
+        if ext.name in self.functions or ext.name in self.extern_fns:
+            raise JanusError(ext.file, ext.line, ext.column, f"duplicate extern function '{ext.name}'")
+        seen_params: Set[str] = set()
+        params: List[Tuple[str, TypeVal]] = []
+        allowed = (I64, I32, U8, F64, F32, CHAR, BOOL, STRING)
+        for p in ext.params:
+            if p.name in seen_params:
+                raise JanusError(p.file, p.line, p.column, f"duplicate parameter '{p.name}' in extern function '{ext.name}'")
+            seen_params.add(p.name)
+            pt = self._resolve_type(p.type_node)
+            if pt not in allowed:
+                raise JanusError(
+                    p.file,
+                    p.line,
+                    p.column,
+                    f"extern function parameter '{p.name}' has unsupported C ABI type '{pt}'",
+                    "use i64, i32, u8, f64, f32, char, bool, or String",
+                )
+            params.append((p.name, pt))
+        ret = self._resolve_type(ext.return_type) if ext.return_type is not None else UNIT
+        if ret != UNIT and ret not in allowed:
+            assert ext.return_type is not None
+            raise JanusError(
+                ext.return_type.file,
+                ext.return_type.line,
+                ext.return_type.column,
+                f"extern function return type '{ret}' is not supported across C ABI",
+                "use i64, i32, u8, f64, f32, char, bool, or String",
+            )
+        sig = FnSig(ext.name, params, ret, c_name=ext.name, is_extern=True)
+        self.extern_fns[ext.name] = sig
+        self.functions[ext.name] = sig
+
     def _register_fn_sig(self, fn: FnDecl) -> None:
         if fn.name in self.functions:
             raise JanusError(fn.file, fn.line, fn.column, f"duplicate function '{fn.name}'")
@@ -567,6 +610,7 @@ class TypeChecker:
         self.all_declared = set()
         self.current_return_type = sig.return_type
         self.loop_depth = 0
+        self.unsafe_depth = 0
         for pname, ptype in sig.params:
             is_mut = pname == "self" and sig.self_mutable
             self.all_declared.add(pname)
@@ -695,6 +739,12 @@ class TypeChecker:
                 raise JanusError(stmt.file, stmt.line, stmt.column, "'continue' can only be used inside a loop")
         elif isinstance(stmt, ReturnStmt):
             self._check_return(stmt)
+        elif isinstance(stmt, UnsafeBlock):
+            self.unsafe_depth += 1
+            try:
+                self._check_block(stmt.body)
+            finally:
+                self.unsafe_depth -= 1
         elif isinstance(stmt, ExprStmt):
             if isinstance(stmt.expr, MatchExpr):
                 self._check_match(stmt.expr, None, as_stmt=True)
@@ -1058,6 +1108,7 @@ class TypeChecker:
 
         saved_ret = self.current_return_type
         saved_loop = self.loop_depth
+        saved_unsafe = self.unsafe_depth
         saved_decl = set(self.all_declared)
         local_names: Set[str] = set(param_names)
         cap_map: Dict[str, TypeVal] = {}
@@ -1066,6 +1117,7 @@ class TypeChecker:
         fn_scope = {p.name: Symbol(p.name, pt, False, p.line, p.column) for p, pt in zip(expr.params, param_types)}
         self.scopes.append(fn_scope)
         self.loop_depth = 0
+        self.unsafe_depth = 0
         self.current_return_type = expected_ret or UNIT
         try:
             if isinstance(expr.body, Block):
@@ -1082,6 +1134,7 @@ class TypeChecker:
             self._capture_stack.pop()
             self.current_return_type = saved_ret
             self.loop_depth = saved_loop
+            self.unsafe_depth = saved_unsafe
             self.all_declared = saved_decl
 
         ctype = ClosureTypeVal(param_types, ret_t)
@@ -1460,6 +1513,14 @@ class TypeChecker:
 
         if name in self.functions:
             sig = self.functions[name]
+            if sig.is_extern and self.unsafe_depth == 0:
+                raise JanusError(
+                    call.file,
+                    call.line,
+                    call.column,
+                    f"call to extern function '{name}' requires an 'unsafe' block",
+                    "wrap the call in 'unsafe { ... }'",
+                )
             if len(args) != len(sig.params):
                 raise JanusError(call.file, call.line, call.column, f"function '{name}' expects {len(sig.params)} argument(s), found {len(args)}")
             for (pname, expected), arg in zip(sig.params, args):

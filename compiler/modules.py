@@ -24,6 +24,7 @@ from compiler.ast_nodes import (
     EnumDecl,
     Expr,
     ExprStmt,
+    ExternFnDecl,
     FieldAccess,
     FieldDecl,
     FnDecl,
@@ -54,6 +55,7 @@ from compiler.ast_nodes import (
     TryOp,
     TypeNode,
     UnaryOp,
+    UnsafeBlock,
     VarRef,
     VariantDecl,
     WeakType,
@@ -356,6 +358,8 @@ def _rewrite_module(
             return replace(s, value=rw_expr(s.value, locals_set, tparams) if s.value is not None else None)
         if isinstance(s, ExprStmt):
             return replace(s, expr=rw_expr(s.expr, locals_set, tparams))
+        if isinstance(s, UnsafeBlock):
+            return replace(s, body=rw_block(s.body, set(locals_set), tparams))
         return s
 
     def rw_block(b: Block, locals_set: Set[str], tparams: Set[str]) -> Block:
@@ -522,6 +526,8 @@ def load_program(
     all_ifaces: List[InterfaceDecl] = []
     all_impls: List[ImplBlock] = []
     all_fns: List[FnDecl] = []
+    all_externs: List[ExternFnDecl] = []
+    seen_extern_names: Set[str] = set()
 
     for mod in order:
         rewritten = _rewrite_module(mod, modules_by_key)
@@ -530,6 +536,10 @@ def load_program(
         all_ifaces.extend(rewritten.interfaces)
         all_impls.extend(rewritten.impls)
         all_fns.extend(rewritten.functions)
+        for ext in mod.program.extern_fns:
+            if ext.name not in seen_extern_names:
+                seen_extern_names.add(ext.name)
+                all_externs.append(ext)
 
     entry = order[-1].program
     return Program(
@@ -539,6 +549,7 @@ def load_program(
         interfaces=all_ifaces,
         impls=all_impls,
         imports=[],
+        extern_fns=all_externs,
         file=entry.file,
         line=entry.line,
         column=entry.column,

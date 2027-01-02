@@ -353,6 +353,14 @@ class ReturnStmt:
 
 
 @dataclass(frozen=True)
+class UnsafeBlock:
+    body: "Block"
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
 class ExprStmt:
     expr: Expr
     file: str
@@ -369,6 +377,7 @@ Stmt = Union[
     BreakStmt,
     ContinueStmt,
     ReturnStmt,
+    UnsafeBlock,
     ExprStmt,
 ]
 
@@ -478,6 +487,16 @@ class ImportDecl:
 
 
 @dataclass(frozen=True)
+class ExternFnDecl:
+    name: str
+    params: List[Param]
+    return_type: Optional[TypeNode]
+    file: str
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
 class Program:
     structs: List[StructDecl]
     functions: List[FnDecl]
@@ -488,4 +507,5 @@ class Program:
     interfaces: List[InterfaceDecl] = field(default_factory=list)
     impls: List[ImplBlock] = field(default_factory=list)
     imports: List[ImportDecl] = field(default_factory=list)
+    extern_fns: List[ExternFnDecl] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
