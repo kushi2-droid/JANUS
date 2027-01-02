@@ -1,0 +1,222 @@
+// games/pong.jn — 2D Pong built with safe stdlib/game.jn (no unsafe code).
+// Build & play with raylib:
+//   python -m compiler.cli run games/pong.jn --link raylib
+
+import "game"
+
+struct PongState {
+    left_y: f64
+    right_y: f64
+    ball_x: f64
+    ball_y: f64
+    ball_vx: f64
+    ball_vy: f64
+    left_score: i64
+    right_score: i64
+    paused: bool
+    frames: i64
+}
+
+fn clamp_f64(val: f64, lo: f64, hi: f64) -> f64 {
+    if val < lo return lo
+    if val > hi return hi
+    return val
+}
+
+fn reset_ball(mut_state: PongState, dir_x: f64) {
+    let mut s = mut_state
+    s.ball_x = 400.0
+    s.ball_y = 250.0
+    s.ball_vx = dir_x * 300.0
+    s.ball_vy = 140.0
+}
+
+fn try_load_sound(path: String) -> game.Sound? {
+    let r = game.load_sound(path)
+    return match r {
+        ok(s) => some(s),
+        err(_) => none,
+    }
+}
+
+fn play_opt_sound(snd: game.Sound?) {
+    match snd {
+        some(s) => game.play_sound(s),
+        none => {},
+    }
+}
+
+fn unload_opt_sound(snd: game.Sound?) {
+    match snd {
+        some(s) => game.unload_sound(s),
+        none => {},
+    }
+}
+
+fn step_pong(mut_state: PongState, dt: f64, bounce_snd: game.Sound?, score_snd: game.Sound?) {
+    let mut s = mut_state
+    let width = 800.0
+    let height = 500.0
+    let pad_w = 14.0
+    let pad_h = 84.0
+    let pad_speed = 360.0
+    let ai_speed = 250.0
+    let ball_r = 8.0
+    let left_x = 32.0
+    let right_x = width - 32.0 - pad_w
+
+    if game.is_key_pressed(game.key_space()) {
+        s.paused = not s.paused
+    }
+    if game.is_key_pressed(game.key_r()) {
+        s.left_score = 0
+        s.right_score = 0
+        s.left_y = (height - pad_h) / 2.0
+        s.right_y = (height - pad_h) / 2.0
+        reset_ball(s, 1.0)
+        s.paused = false
+    }
+
+    if s.paused {
+        return
+    }
+
+    // Player paddle input (W/S or Up/Down).
+    if game.is_key_down(game.key_w()) or game.is_key_down(game.key_up()) {
+        s.left_y = s.left_y - pad_speed * dt
+    }
+    if game.is_key_down(game.key_s()) or game.is_key_down(game.key_down()) {
+        s.left_y = s.left_y + pad_speed * dt
+    }
+    s.left_y = clamp_f64(s.left_y, 8.0, height - pad_h - 8.0)
+
+    // Simple AI opponent tracking ball center.
+    let ai_center = s.right_y + pad_h / 2.0
+    if s.ball_y < ai_center - 8.0 {
+        s.right_y = s.right_y - ai_speed * dt
+    } else if s.ball_y > ai_center + 8.0 {
+        s.right_y = s.right_y + ai_speed * dt
+    }
+    s.right_y = clamp_f64(s.right_y, 8.0, height - pad_h - 8.0)
+
+    // Advance ball position.
+    s.ball_x = s.ball_x + s.ball_vx * dt
+    s.ball_y = s.ball_y + s.ball_vy * dt
+
+    // Top and bottom wall bounces.
+    if s.ball_y - ball_r <= 0.0 {
+        s.ball_y = ball_r
+        s.ball_vy = -s.ball_vy
+        play_opt_sound(bounce_snd)
+    } else if s.ball_y + ball_r >= height {
+        s.ball_y = height - ball_r
+        s.ball_vy = -s.ball_vy
+        play_opt_sound(bounce_snd)
+    }
+
+    // Left paddle collision.
+    if s.ball_vx < 0.0 and s.ball_x - ball_r <= left_x + pad_w and s.ball_x + ball_r >= left_x {
+        if s.ball_y >= s.left_y and s.ball_y <= s.left_y + pad_h {
+            let offset = (s.ball_y - (s.left_y + pad_h / 2.0)) / (pad_h / 2.0)
+            s.ball_x = left_x + pad_w + ball_r
+            s.ball_vx = -s.ball_vx * 1.04
+            s.ball_vy = offset * 280.0
+            play_opt_sound(bounce_snd)
+        }
+    }
+
+    // Right paddle collision.
+    if s.ball_vx > 0.0 and s.ball_x + ball_r >= right_x and s.ball_x - ball_r <= right_x + pad_w {
+        if s.ball_y >= s.right_y and s.ball_y <= s.right_y + pad_h {
+            let offset_r = (s.ball_y - (s.right_y + pad_h / 2.0)) / (pad_h / 2.0)
+            s.ball_x = right_x - ball_r
+            s.ball_vx = -s.ball_vx * 1.04
+            s.ball_vy = offset_r * 280.0
+            play_opt_sound(bounce_snd)
+        }
+    }
+
+    // Scoring and reset.
+    if s.ball_x < 0.0 {
+        s.right_score = s.right_score + 1
+        play_opt_sound(score_snd)
+        reset_ball(s, 1.0)
+    } else if s.ball_x > width {
+        s.left_score = s.left_score + 1
+        play_opt_sound(score_snd)
+        reset_ball(s, -1.0)
+    }
+
+    s.frames = s.frames + 1
+}
+
+fn draw_pong(s: PongState) {
+    let bg = game.slate()
+    let line_col = game.rgb(64, 72, 84)
+    let left_col = game.amber()
+    let right_col = game.teal()
+    let fg = game.white()
+
+    game.begin_draw()
+    game.clear(bg)
+
+    // Center dashed line.
+    let mut y = 12
+    while y < 490 {
+        game.draw_rect(398, y, 4, 18, line_col)
+        y = y + 32
+    }
+
+    // Paddles and ball.
+    game.draw_rect(32, to_i64(s.left_y), 14, 84, left_col)
+    game.draw_rect(754, to_i64(s.right_y), 14, 84, right_col)
+    game.draw_circle(to_i64(s.ball_x), to_i64(s.ball_y), 8.0, fg)
+
+    // Score and compact controls legend.
+    game.draw_text("{s.left_score}", 330, 24, 42, left_col)
+    game.draw_text("{s.right_score}", 446, 24, 42, right_col)
+    game.draw_text("W/S or Up/Down   Space: pause   R: reset", 230, 468, 16, line_col)
+    if s.paused {
+        game.draw_text("PAUSED", 344, 224, 28, fg)
+    }
+
+    game.end_draw()
+}
+
+fn main() {
+    game.open_window(800, 500, "JANUS Pong")
+    game.set_fps(60)
+    game.init_audio()
+
+    let bounce_snd = try_load_sound("bounce.wav")
+    let score_snd = try_load_sound("score.wav")
+
+    let mut state = PongState {
+        left_y: 208.0,
+        right_y: 208.0,
+        ball_x: 400.0,
+        ball_y: 250.0,
+        ball_vx: 300.0,
+        ball_vy: 140.0,
+        left_score: 0,
+        right_score: 0,
+        paused: false,
+        frames: 0,
+    }
+
+    while not game.should_close() {
+        let mut dt = game.delta_time()
+        if dt > 0.05 {
+            dt = 0.05
+        }
+        step_pong(state, dt, bounce_snd, score_snd)
+        draw_pong(state)
+    }
+
+    unload_opt_sound(bounce_snd)
+    unload_opt_sound(score_snd)
+    game.close_audio()
+    game.close_window()
+
+    print("pong frames={state.frames} score={state.left_score}-{state.right_score}")
+}
